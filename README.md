@@ -1,6 +1,6 @@
 # llm-wiki-core
 
-**公共组件视图三图（覆盖八个 public 仓库）：** [技术架构层次图](docs/ARCHITECTURE_MAPS.md#architecture) · [public 仓库关系图](docs/ARCHITECTURE_MAPS.md#repositories) · [技术路线图](docs/ARCHITECTURE_MAPS.md#route)。统一图源含当前状态、宿主侧职责和可选边界；应用的完整仓库总图由宿主维护。
+**公共组件视图三图（覆盖八个 public 仓库）：** [架构与数据存储总图](docs/ARCHITECTURE_MAPS.md#architecture) · [public 仓库关系图](docs/ARCHITECTURE_MAPS.md#repositories) · [技术路线图](docs/ARCHITECTURE_MAPS.md#route)。统一图源含仓库职责、数据库与文件归属、当前状态和可选边界；应用的完整仓库总图由宿主维护。
 
 可复用的 Python LLM Wiki 核心组件，计划将获准材料整理成带来源的草稿、结构化主张和引用，并为已有内容生成绑定基础修订版本的更新提案。
 
