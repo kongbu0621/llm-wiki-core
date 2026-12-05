@@ -1,5 +1,7 @@
 # llm-wiki-core
 
+**方案三图：** [技术架构层次图](docs/ARCHITECTURE_MAPS.md#architecture) · [public 仓库关系图](docs/ARCHITECTURE_MAPS.md#repositories) · [技术路线图](docs/ARCHITECTURE_MAPS.md#route)。统一图源含当前状态和可选边界。
+
 可复用的 Python LLM Wiki 核心组件，计划将获准材料整理成带来源的草稿、结构化主张和引用，并为已有内容生成绑定基础修订版本的更新提案。
 
 它要解决的问题是：**怎样让模型帮助整理和更新知识，同时让人和程序查清依据、核对变化，并保留原内容与人工修改。**
