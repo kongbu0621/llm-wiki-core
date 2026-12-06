@@ -141,17 +141,17 @@ flowchart TB
 经验内容库保存正文，Wiki 核心生成候选，K 管理正式运行知识生命周期。P 和 Local Hand 按需使用，普通阅读与编辑不必经过它们。数据库属于存储设施，组件数量不决定数据库数量；新增语义记录与生成依据的恢复合同随首次持久写入交付。
 
 <a id="route"></a>
-## 图三：技术路线、仓库与数据库
+## 图三：六项技术怎样应用到各个仓库
 
-现在按“已有基础 → 材料整理三步 → 按需扩展”展开，同时列出每个仓库管理的数据和实际存储。**首个流程待实现；K/P/Local Hand 按需使用。** 下图 D1～D7 对应存储位置，箭头表示交付和交接顺序，实现状态写在节点中。
+以 **Ontology、Graphiti、RAPTOR、GraphRAG、OWL 2、Harness** 为主节点，分别连向采用它们的仓库。每根线写明用途；一项技术涉及多个组件，就分别连线。同名仓库在各组重复展示同一组件，数据库作为节点中的辅助说明。
 
-[![技术路线：材料整理、仓库分工与数据库归属](diagrams/knowledge-technical-roadmap.svg)](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/1cea938f48ebe7a5298fda3b2cd3c64beffde4c4/docs/diagrams/knowledge-technical-roadmap.png)
+[![六项技术与九个仓库的应用关系：30 条用途连线](diagrams/knowledge-technical-roadmap.svg)](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/10d06bd3a2860e9d119b82c4498dcf4eb8f4d69a/docs/diagrams/knowledge-technical-roadmap.png)
 
-[打开高清原图，点击放大](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/1cea938f48ebe7a5298fda3b2cd3c64beffde4c4/docs/diagrams/knowledge-technical-roadmap.png) · [逐步交付、九仓数据库表与六项技术归属](TECHNICAL_ROADMAP.md) · [Mermaid 图源](diagrams/knowledge-technical-roadmap.mmd)
+[打开高清原图，点击放大](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/10d06bd3a2860e9d119b82c4498dcf4eb8f4d69a/docs/diagrams/knowledge-technical-roadmap.png) · [沿线阅读六种实际用法、存储归属与交付说明](TECHNICAL_ROADMAP.md) · [Mermaid 图源](diagrams/knowledge-technical-roadmap.mmd)
 
-工作台与 Runtime 在本次集成中共用协调 SQLite；语义记录计划通过宿主适配保存，Wiki 候选交工作台保存，两者不要求各建一个库。Ledger 当前用 SQLite 元数据与 BLOB 保存内容；K、P、Local Hand 各有自己的状态存储，经验正文由 Git 和文件保存。D2 是 Ledger 的逻辑角色，实例由各宿主配置，不表示全系统必须共用一个物理库。
+实线表示设计中的实现、应用或结果消费职责；虚线表示支撑、材料或按需关系，具体以线上文字为准。这里的连线不表示已经集成，也不是安装依赖。模型、内容和完整语义查询经宿主端口组合，公共组件不依赖私有工作台。Wiki 和语义组件仍待实现。
 
-页面检索、持续维护分别按需要推进；六项技术落到各仓的责任和采用条件见[详细路线](TECHNICAL_ROADMAP.md)。新增格式、恢复、权限、原操作接续和实际质量随功能一起验证；图示不代表接入或部署完成。
+原材料整理的交付顺序与数据库图保留为[辅助视图](TECHNICAL_ROADMAP.md#交付顺序与数据库辅助视图)。数据库仍按各仓归属管理：同名节点重复出现不增加数据库实例，共用 SQLite 也不授予任意跨表写入权限。
 
 ## 图源与维护
 

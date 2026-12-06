@@ -18,17 +18,19 @@ mmdc -i docs/diagrams/knowledge-repositories.mmd -o docs/diagrams/knowledge-repo
 本仓维护公共图源及 SVG／PNG；其他 README 引用包含该图稿的固定提交。工作台和 Local Hand 保留同图快照时，须核对与指定公共提交字节一致，不独立改画。职责或连线变化时先更新图源与职责表，再同步各 README。
 
 
-## 技术路线与数据库归属图
+## 技术应用主图与交付存储补图
 
-[详细路线与九仓数据库表](../TECHNICAL_ROADMAP.md) · [高清原图](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/1cea938f48ebe7a5298fda3b2cd3c64beffde4c4/docs/diagrams/knowledge-technical-roadmap.png) · [SVG](knowledge-technical-roadmap.svg) · [Mermaid](knowledge-technical-roadmap.mmd)
+[六项技术怎样用于九个仓库](../TECHNICAL_ROADMAP.md) · [技术应用高清图](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/10d06bd3a2860e9d119b82c4498dcf4eb8f4d69a/docs/diagrams/knowledge-technical-roadmap.png) · [主图 SVG](knowledge-technical-roadmap.svg) · [主图 Mermaid](knowledge-technical-roadmap.mmd)
 
-`knowledge-technical-roadmap.mmd` 是路线图的唯一图源，沿用上面的固定配色、字体和渲染环境。图中 15 个可见节点，包含 7 个存储节点 D1～D7，完整列出 9 个仓库。流程区的 6 条可见连线表示交付及候选交接，其中一条虚线表示按业务需求组合；存储编号对应数据归属，布局用的不可见连线没有调用或同步含义。
+主图 `knowledge-technical-roadmap.mmd` 以六项技术为中心，每项技术单独连到参与的仓库。共有 **6 个技术节点、30 个仓库用途节点、1 个图例节点、30 条有文字的可见连线**，覆盖 **9 个不同仓库**；相同仓库按技术组重复显示，不代表新增组件或数据库。实线表示设计中的实现、应用或消费职责，虚线表示支撑、材料或按需关系；两者都不表示已经完成集成，也不是安装依赖。组间不可见连线仅控制排版。
 
-SVG 固有尺寸约为 1237 × 2561；两倍 PNG 为 **2474 × 5124 像素**。文档展示 SVG，点击及高清链接使用固定公共提交的 PNG 原始地址；浏览器可从适合窗口切换到原始尺寸并滚动查看。更新时将下面命令生成的两种图片一起提交，重新核对字体边界、9 仓和 7 个存储节点；图中的“待实现、计划、按需”必须与详细路线保持一致。
+主图沿用固定深色和蓝色风格；技术主节点使用 `#203e5a` 和较亮边框突出主题，仓库节点保持 `#162b40`。SVG 固有尺寸约为 1753 × 3251，两倍 PNG 为 **3506 × 6502 像素**。文档展示 SVG，点击打开固定公共提交的 PNG 原始地址，浏览器可切换原始尺寸并滚动查看。
+
+[交付与数据库补图](knowledge-delivery-storage.svg)保留上一版的流程和 D1～D7 存储解释，三种文件 `knowledge-delivery-storage.mmd/svg/png` 是原图的字节一致副本，PNG 为 **2474 × 5124**。它是辅助视图，主入口优先展示技术用途连线；生成时将下方命令文件名改为 `knowledge-delivery-storage`。保留副本中的固定 SVG ID 不影响以独立图片展示。
 
 ```sh
 mmdc -i docs/diagrams/knowledge-technical-roadmap.mmd -o docs/diagrams/knowledge-technical-roadmap.svg -b '#181a1b' -I knowledge-technical-roadmap
 mmdc -i docs/diagrams/knowledge-technical-roadmap.mmd -o docs/diagrams/knowledge-technical-roadmap.png -b '#181a1b' -I knowledge-technical-roadmap -s 2
 ```
 
-工作台保留字节一致的路线图快照，并补充私有实现文件导航；共享路线、仓库职责和数据库归属以本仓文档为源同步。原协作图继续说明组件如何协作，路线图说明交付顺序与数据落点，两图各有用途。
+提交前核对六项技术的目标仓库和线上用途、9 仓覆盖、模型与内容端口边界、计划状态及 D 编号；检查节点和边标签是否裁切、原图点击放大是否可用。工作台同步两张图各自的 Mermaid/SVG/PNG 快照，保持字节一致，并补充私有实现文件导航。原协作图继续说明组件如何协作，技术主图说明方法如何应用，交付补图说明先做什么及数据落点。

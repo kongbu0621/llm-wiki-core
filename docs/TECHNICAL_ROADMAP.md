@@ -1,12 +1,67 @@
-# 知识库技术路线：流程、仓库与数据库
+# 六条技术路线怎样用到知识库项目
 
-这张图回答三件事：**接下来做什么、由哪个仓库实现、产生的数据由谁保管**。范围是已确认的 7 个公共组件和 2 个私有仓库，与[仓库协作图](ARCHITECTURE_MAPS.md#repositories)一致。图中仓库提供代码或内容，数据库属于存储层；9 个仓库不意味着要部署 9 个数据库。
+**从技术出发看实现：一项技术连到哪些仓库，每个仓库具体用它做什么。** 主图以 Ontology、Graphiti、RAPTOR、GraphRAG、OWL 2、Harness 为六个中心，画出 30 条带用途的连线，覆盖已确认的 7 个 Public 组件和 2 个 Private 仓库。数据库标在仓库节点中作为辅助信息。
 
-[![知识库技术路线：交付流程、九个仓库与数据库归属](diagrams/knowledge-technical-roadmap.svg)](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/1cea938f48ebe7a5298fda3b2cd3c64beffde4c4/docs/diagrams/knowledge-technical-roadmap.png)
+[![六条技术路线的实际应用：技术到九个仓库的用途连线](diagrams/knowledge-technical-roadmap.svg)](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/10d06bd3a2860e9d119b82c4498dcf4eb8f4d69a/docs/diagrams/knowledge-technical-roadmap.png)
 
-[打开高清原图，点击放大](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/1cea938f48ebe7a5298fda3b2cd3c64beffde4c4/docs/diagrams/knowledge-technical-roadmap.png) · [SVG](diagrams/knowledge-technical-roadmap.svg) · [Mermaid 图源](diagrams/knowledge-technical-roadmap.mmd) · [生成说明](diagrams/README.md)
+[打开高清原图，点击放大](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/10d06bd3a2860e9d119b82c4498dcf4eb8f4d69a/docs/diagrams/knowledge-technical-roadmap.png) · [SVG](diagrams/knowledge-technical-roadmap.svg) · [Mermaid 图源](diagrams/knowledge-technical-roadmap.mmd) · [生成说明](diagrams/README.md)
 
-从上往下读：先沿用已有基础，优先完成中间三步的材料整理流程；再按需求扩展检索、维护或正式知识与机器生产。下半部 D1～D7 是存储位置，上半部相同编号说明这一步的数据落在哪里。实线表示交付先后和候选交接，虚线表示按需使用；**本图的箭头不表示已经集成完成**，实现状态直接写在节点上。数据库之间没有画成自动同步或共享写权限。
+每组先看上面的技术，再沿各条线看下面的仓库和线上用途。同名仓库在多个技术组中重复展示，始终是同一个组件；六组是不同方法的应用视图，没有串行执行含义。
+
+- **实线：** 该技术在项目中的实现、应用或结果消费职责。
+- **虚线：** 共享能力支撑、材料来源或按需使用，具体看线上文字。经验库提供原文不等于经验库安装检索引擎；Ledger 保存内容不等于 Ledger 实现推理算法。
+- **实现状态：** 连线均为本项目的设计映射，不是已集成清单、进程调用图或安装依赖。Wiki 与语义组件仍待实现，其余已有组件也须完成这里所需的适配和验证。
+- **存储编号：** D1＝宿主协调 SQLite，D2＝Ledger 内容 SQLite，D3＝经验 Git/文件，D4＝K 状态库，D5＝P 状态库，D6＝Local Hand 状态库与证据文件，D7＝按需派生索引。详情见后面的逐仓数据库表。
+
+以下仓库分工是本项目的设计选择。方法本身的含义依据原论文和官方文档；它们不会规定必须采用本项目的仓库划分。Ontology 是领域建模方法，OWL 2 是可选的形式语义标准；Graphiti 是候选时态引擎，RAPTOR 和 GraphRAG 是检索路线，Harness 在此指执行与评估约束，并非指定某个同名软件包。
+
+首个可用流程先落实实际需要的最小业务定义及执行约束；其余方法由代表性问题和实测收益决定是否采用，不要求六项技术全部接入才交付研究稿。
+
+## 沿着连线，看六种具体用法
+
+### Ontology：先让“材料中的词”具有明确业务含义
+
+例如记录设备、协议和适用条件。**工作台**所属业务明确“设备支持协议”是什么意思；**knowledge-semantics** 表达概念、关系和定义版本；**llm-wiki-core** 消费该版本整理材料，避免混用不同含义。只有进入正式运行知识时，**K** 才维护属于自己的知识条件与准入口径，工作台不替 K 决定有效性。
+
+产物是可版本化的业务定义及关联，不是先建一个庞大的图数据库。人与 AI 可以提出定义候选，由业务规则决定采用。更严格的公理表达才按需要进入 OWL 2；领域建模不要求全部记录都使用 OWL。[形式本体的表达背景](https://www.w3.org/TR/owl2-primer/)
+
+### Graphiti：分清“当时成立”与“现在适用”
+
+例如设备升级前后支持的协议变化。**knowledge-semantics** 计划通过适配评估时态关系与历史查询；**工作台**让用户按时间查询，并根据影响结果安排维护；**Wiki 核心**消费这些结果生成更新提案。**Runtime** 支撑需要模型的关系抽取，**Ledger** 固定被引用的来源版本。模型与内容能力均经宿主端口对接。
+
+产物是带来源和时间依据的关系及查询结果。事件发生时间、记录时间和业务适用期须区分，旧任务仍保留旧版本。Graphiti 的时态后端、模型及 embedding 协议、同步与恢复仍需选择和验证，不能把它直接标为已接入现有 SQLite，或把全部时态事实当作可随意删除的缓存。[Graphiti 官方说明](https://github.com/getzep/graphiti)
+
+### RAPTOR：从长资料形成分层摘要，再跨层查找
+
+例如从大量经验长文中回答跨章节问题。**经验库**提供材料，**Ledger**固定原文；**工作台**的检索适配负责切分、聚类建树、索引版本与跨层召回；**Wiki 核心**提供逐层摘要及有依据的综合能力，经宿主使用 **Runtime** 的模型调用；**语义组件**记录摘要节点到根来源的血缘。摘要内容回到 Ledger，派生检索结构进入 D7。
+
+产物是可追溯的层次摘要结构与检索结果。要比较其与简单文字/向量检索的实际效果；不是把长文随便总结一次就算实现 RAPTOR。Embedding 调用与聚类适配仍须补齐，不能把当前模型文本调用等同于已支持向量协议。[RAPTOR 原论文](https://arxiv.org/abs/2401.18059)
+
+### GraphRAG：借助关系与社区信息回答跨材料问题
+
+例如跨多个经验案例查询“哪些设备故障与某协议变更有关”。**经验库**提供案例，**Ledger**固定材料与派生报告；**工作台**负责获准材料范围、索引流程及查询路由；**语义组件**表达实体关系与来源并提供查询适配；需要模型抽取或摘要时由 **Runtime** 支撑，**Wiki 核心**对检索得到的获准证据生成有引用的综合候选。
+
+图索引适配中的社区检测与报告构建由工作台组织，可复用 Wiki 的摘要能力。具体实体问题与全局主题问题选择不同检索方式；社区报告不能取代原始证据。关系与生成依据关联 D1/D2，派生索引在 D7。是否采用 Microsoft 的具体实现、哪个版本及如何嵌入现有端口须另行验证。[官方索引数据流](https://microsoft.github.io/graphrag/index/default_dataflow/) · [查询方式](https://microsoft.github.io/graphrag/query/overview/)
+
+### OWL 2：在明确前提下检查形式关系和推理结果
+
+例如业务明确声明两个类别互斥，却把同一个对象同时归入两类。**工作台**所属业务提供公理并展示检查结果；**knowledge-semantics** 适配形式表达和推理器，关联公理版本及推理依据；**Ledger** 固定需要保存的规则材料、证据或导出结果。
+
+产物是可解释的推理或一致性检查结果。它不能证明材料在现实中真实，也不能把“没有记录”直接等同于“事实不存在”；业务字段完整性和采用资格另按合同检查。普通资料阅读不要求启用推理器。[OWL 2 Primer](https://www.w3.org/TR/owl2-primer/)
+
+### Harness：让使用这些技术的任务受控、可验收、可接续
+
+例如执行一次“选材 → 整理 → 检查 → 保存”的任务。**工作台**负责有界步骤、当前权限、质量和采用；**Runtime**负责调用身份、预算、取消及恢复；**Ledger**保存准确输入、输出与验证证据。若任务使用正式运行知识，再由 **K**核对资格和记录使用；需要生产协调时用 **P**；需要机器操作时由 **Local Hand**受限执行并返回证据。
+
+产物是可核对的任务过程和结果，而非增加一套竞争调度器。K、P、Local Hand 各自保留决定权和状态库，三者均按需求组合，普通整理不必经过它们。Wiki 的生成与语义查询是受这些约束控制的任务步骤；它们不会因此获得账号、预算或机器执行权限。
+
+## 交付顺序与数据库：辅助视图
+
+下面保留交付与存储图，用来查看先实现哪段使用流程及其数据落点；技术到仓库的用途以本页上方主图为入口。两张图都不表示新增能力已经实现或部署。
+
+[![材料整理的交付流程与数据库归属补图](diagrams/knowledge-delivery-storage.svg)](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/10d06bd3a2860e9d119b82c4498dcf4eb8f4d69a/docs/diagrams/knowledge-delivery-storage.png)
+
+[放大交付与存储补图](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/10d06bd3a2860e9d119b82c4498dcf4eb8f4d69a/docs/diagrams/knowledge-delivery-storage.png) · [补图源文件](diagrams/knowledge-delivery-storage.mmd) · [九仓协作关系](ARCHITECTURE_MAPS.md#repositories)
 
 ## 先交付什么，分别由谁实现
 
