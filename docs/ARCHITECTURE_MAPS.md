@@ -143,6 +143,8 @@ flowchart TB
 <a id="route"></a>
 ## 图三：六项技术怎样应用到各个仓库
 
+[逐项阅读六张技术应用表：仓库用途、输入输出及数据库归属](TECHNICAL_ROADMAP.md#technology-usage-tables)
+
 以 **Ontology、Graphiti、RAPTOR、GraphRAG、OWL 2、Harness** 为主节点，分别连向采用它们的仓库。每根线写明用途；一项技术涉及多个组件，就分别连线。同名仓库在各组重复展示同一组件，数据库作为节点中的辅助说明。
 
 [![六项技术与九个仓库的应用关系：30 条用途连线](diagrams/knowledge-technical-roadmap.svg)](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/10d06bd3a2860e9d119b82c4498dcf4eb8f4d69a/docs/diagrams/knowledge-technical-roadmap.png)
