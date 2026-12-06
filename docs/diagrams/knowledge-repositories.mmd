@@ -44,9 +44,9 @@ config:
     .flowchart-link { stroke-width: 1px; }
 ---
 flowchart TB
-    subgraph APP["应用与经验内容 · 2 个宿主侧角色"]
-        WB("宿主应用 / 工作台<br/>材料、阅读、搜索、编辑、权限<br/>任务策略、质量验收、采用与发布")
-        EX("宿主经验内容库<br/>经验正文、成功与失败案例<br/>适用条件、证据与 Git 修订")
+    subgraph APP["应用与经验内容 · 2 个 Private 仓库"]
+        WB("knowledge-intake-workbench<br/>知识工作台<br/>材料、阅读、搜索、编辑、权限<br/>任务策略、质量验收、采用与发布")
+        EX("engineering-experience<br/>经验库<br/>经验正文、成功与失败案例<br/>适用条件、证据与 Git 修订")
     end
     subgraph KNOW["知识整理、语义与正式知识 · 3 个 Public 组件"]
         W("llm-wiki-core · 待实现<br/>组织证据、生成草稿候选<br/>组装并检查引用、提出更新提案")

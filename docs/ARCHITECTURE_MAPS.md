@@ -1,6 +1,6 @@
 # 知识库三图：公共组件视图、仓库关系与技术路线
 
-2026-12-06。本文集中保存三张公共组件视图及可编辑 Mermaid 图源，并由相关仓库首页链接到同一份图源。**当前协作范围是七个 public 组件仓库及宿主应用、经验内容库两个角色；应用方的完整生态总图另在其自身仓库维护，本页不宣称列出了其全部仓库。****这是目标设计与实现顺序的说明，不是能力全部交付或部署成功的证明。**
+2026-12-06。本文集中保存三张公共组件视图及可编辑 Mermaid 图源，并由相关仓库首页链接到同一份图源。**图二的当前协作范围是 7 个 Public 组件与 2 个 Private 应用／内容仓库，共 9 个仓库；图一采用通用角色解释较宽范围的架构和存储。** **这是目标设计与实现顺序的说明，不是能力全部交付或部署成功的证明。**
 
 两个新公共组件当前仍处于设计与初始化阶段；文中的“已有”指集成宿主的源码基础，不代表本仓提供工作台，也不代表某个部署已经升级。关系图是接口协作图，不是安装依赖清单。箭头旁的文字说明其含义；虚线用于经宿主适配、可选能力、参考或验收约束，不代表所有虚线都有相同运行状态。
 
@@ -116,28 +116,25 @@ flowchart TB
 <a id="repositories"></a>
 ## 图二：知识库仓库协作关系图
 
-本图包括 **7 个 Public 组件 + 2 个宿主侧角色**。宿主应用与经验内容库在具体部署中可以是私有仓库；本公共文档使用通用角色名称。图一还保留设计、工程支撑与业务消费者的上下文，不把这些角色加入本图的核心协作清单。
+本图包括 **7 个 Public 组件 + 2 个 Private 应用／内容仓库**。经仓库所有者确认，按实际协作列出 knowledge-intake-workbench 和 engineering-experience 的名称与职责；链接访问仍受各仓可见性控制。公共组件可由其他宿主独立复用，不依赖这两个私有仓库。图一还保留设计、工程支撑与业务消费者的上下文，不把这些角色加入本图的核心协作清单。
 
 实线表示已有接口或机制；虚线按标注表示计划接入或按需组合。职责包含目标设计，不代表所有功能已实现、宿主已接入或部署完成。箭头表示调用或委托方向，结果通过相应接口返回；它们不全部表示代码依赖。
 
-[![知识库组件协作：7 个公共组件与宿主、经验内容库两个角色](diagrams/knowledge-repositories.svg)](diagrams/knowledge-repositories.png?raw=true)
+[![知识库相关仓库协作：7 个 Public 组件与 2 个 Private 仓库](diagrams/knowledge-repositories.svg)](diagrams/knowledge-repositories.png?raw=true)
 
 [高清原图（点击放大）](diagrams/knowledge-repositories.png?raw=true) · [SVG 图文件](diagrams/knowledge-repositories.svg) · [Mermaid 图源](diagrams/knowledge-repositories.mmd) · [生成说明](diagrams/README.md)
 
-| 宿主侧角色 | 主要职责 | 边界 |
+| 类型 | 仓库 | 职责与边界 |
 | --- | --- | --- |
-| 宿主应用 / 工作台 | 材料、阅读、搜索、编辑、权限、任务策略、质量验收、采用与发布 | 公共库通过宿主端口取得能力，不导入私有应用 |
-| 经验内容库 | 经验正文、案例、适用条件、证据及 Git 修订 | 经验收录或发布不自动完成 K 准入 |
-
-| 公共仓库 | 主要职责 | 与 Wiki 方案的边界 |
-| --- | --- | --- |
-| [llm-wiki-core](https://github.com/kongbu0621/llm-wiki-core) | 有界证据组织、结构化候选、引用组装与更新提案 | 待实现；返回候选，不拥有最终采用或发布决定 |
-| [knowledge-semantics](https://github.com/kongbu0621/knowledge-semantics) | 定义版本、概念关系、证据、血缘与查询机制 | 待实现；不硬编码业务含义，不反向依赖 Wiki 核心 |
-| [infra-model-runtime](https://github.com/kongbu0621/infra-model-runtime) | 服务配置、调用身份、状态、预算和恢复 | 新模型策略及 Wiki 接入仍需实现与验证 |
-| [infra-artifact-ledger](https://github.com/kongbu0621/infra-artifact-ledger) | 稳定内容身份、不可变版本与准确读回 | 内容保存不代表证据支持、业务审阅或发布完成 |
-| [domain-operational-knowledge-core](https://github.com/kongbu0621/domain-operational-knowledge-core) | 正式运行知识的候选、审查、有效版本、采用与反馈 | 按正式知识需求接入；Wiki 草稿不自动成为正式知识，K 可独立使用 |
-| [control-production-plane](https://github.com/kongbu0621/control-production-plane) | 生产目标、执行、验证及接续 | 按生产业务组合；不接管 Wiki 编辑和模型调用账 |
-| [infra-local-hand](https://github.com/kongbu0621/infra-local-hand) | 在获准机器执行任务，返回状态和证据 | 仅在需要机器执行时接入；生成文字不授予执行权 |
+| Private | [knowledge-intake-workbench](https://github.com/kongbu0621/knowledge-intake-workbench) | 业务宿主：材料、阅读、搜索、编辑、权限、任务策略、质量验收、采用与发布；提供模型、内容、语义查询及存储适配 |
+| Private | [engineering-experience](https://github.com/kongbu0621/engineering-experience) | 保存经验正文、成功与失败案例、适用条件、证据和 Git 修订；经验收录不自动完成 K 准入 |
+| Public | [llm-wiki-core](https://github.com/kongbu0621/llm-wiki-core) | 待实现：组织获准证据、生成草稿候选、组装与检查引用、提出绑定基础修订的更新提案；候选由宿主保存和采用 |
+| Public | [knowledge-semantics](https://github.com/kongbu0621/knowledge-semantics) | 待实现：定义版本、概念关系、证据关联、血缘及影响查询；具体含义与采用规则由业务层定义 |
+| Public | [domain-operational-knowledge-core（K）](https://github.com/kongbu0621/domain-operational-knowledge-core) | 正式运行知识的审查、生效、采用、反馈、修订与退役；按需接入，不是普通阅读的前置 |
+| Public | [control-production-plane（P）](https://github.com/kongbu0621/control-production-plane) | 生产目标、任务尝试、执行协调、验收和接续；已有 K、Local Hand、Ledger 适配，不据此推断工作台生产链已接通 |
+| Public | [infra-local-hand](https://github.com/kongbu0621/infra-local-hand) | 获准机器任务的执行、状态、结果与封存证据；可以经 P 或由应用按需直接委托 |
+| Public | [infra-model-runtime](https://github.com/kongbu0621/infra-model-runtime) | 模型服务配置、调用身份、协议、用量、预算、取消及恢复；不接管业务质量和发布决定 |
+| Public | [infra-artifact-ledger](https://github.com/kongbu0621/infra-artifact-ledger) | 准确内容、稳定身份、不可变版本、来源与读写回执；不决定知识是否生效 |
 
 新库之间计划保持唯一明确的代码依赖方向：**llm-wiki-core → knowledge-semantics 的轻量合同**。完整语义查询、内容存储与模型调用通过宿主端口组合，不将整套基础设施变成核心库的强制依赖。专用 Wiki 协作尚未验收，不能从箭头推断已集成。
 
@@ -181,6 +178,6 @@ Wiki 是人和 AI 共享内容的组织与使用方式，RAG 是检索证据并�
 
 ## 图源与维护
 
-本文件是三张公共视图的统一入口；协作关系图的唯一源码在 [Mermaid 文件](diagrams/knowledge-repositories.mmd)，其余两图的源码保留在本文件。完整应用生态的仓库总览由宿主保存；公开视图中的通用角色不是新建仓库、服务或运行依赖。调整职责、依赖方向或技术顺序时，同时核对本仓 [README](../README.md) 与 [knowledge-semantics 的职责说明](https://github.com/kongbu0621/knowledge-semantics/blob/main/README.md)，保留已实现、待实现和可选范围的区分。其他仓库引用本页的公共视图，宿主总图明确补充自己的应用与资料仓库；两种视图沿用相同职责和接口含义。固定提交链接用于保留本次评审版本。
+本文件是三张公共视图的统一入口；协作关系图的唯一源码在 [Mermaid 文件](diagrams/knowledge-repositories.mmd)，其余两图的源码保留在本文件。完整应用生态的仓库总览由宿主保存；公开视图中的通用角色不是新建仓库、服务或运行依赖。调整职责、依赖方向或技术顺序时，同时核对本仓 [README](../README.md) 与 [knowledge-semantics 的职责说明](https://github.com/kongbu0621/knowledge-semantics/blob/main/README.md)，保留已实现、待实现和可选范围的区分。相关仓库的 README 展示同一张 9 仓协作图和职责表，引用固定提交保留审阅版本；宿主可保留与公开图源字节一致的快照。固定提交链接用于保留本次评审版本。
 
-本文只说明公共组件和通用宿主角色，不包含私有业务配置、部署路径或凭据。组件的当前 API、版本与验收状态以各自仓库为准。
+本文公开的是已确认的仓库名称、职责与接口关系，不包含私有正文、业务配置、部署路径或凭据。组件的当前 API、版本与验收状态以各自仓库为准。
