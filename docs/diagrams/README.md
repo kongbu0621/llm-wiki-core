@@ -16,3 +16,19 @@ mmdc -i docs/diagrams/knowledge-repositories.mmd -o docs/diagrams/knowledge-repo
 自定义浏览器配置用 `--puppeteerConfigFile`。提交前核对节点、连线、职责与状态，检查中文、边框和连线标签，以及图片链接和实际放大效果；图示验证不替代组件实现验收。
 
 本仓维护公共图源及 SVG／PNG；其他 README 引用包含该图稿的固定提交。工作台和 Local Hand 保留同图快照时，须核对与指定公共提交字节一致，不独立改画。职责或连线变化时先更新图源与职责表，再同步各 README。
+
+
+## 技术路线与数据库归属图
+
+[详细路线与九仓数据库表](../TECHNICAL_ROADMAP.md) · [高清原图](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/1cea938f48ebe7a5298fda3b2cd3c64beffde4c4/docs/diagrams/knowledge-technical-roadmap.png) · [SVG](knowledge-technical-roadmap.svg) · [Mermaid](knowledge-technical-roadmap.mmd)
+
+`knowledge-technical-roadmap.mmd` 是路线图的唯一图源，沿用上面的固定配色、字体和渲染环境。图中 15 个可见节点，包含 7 个存储节点 D1～D7，完整列出 9 个仓库。流程区的 6 条可见连线表示交付及候选交接，其中一条虚线表示按业务需求组合；存储编号对应数据归属，布局用的不可见连线没有调用或同步含义。
+
+SVG 固有尺寸约为 1237 × 2561；两倍 PNG 为 **2474 × 5124 像素**。文档展示 SVG，点击及高清链接使用固定公共提交的 PNG 原始地址；浏览器可从适合窗口切换到原始尺寸并滚动查看。更新时将下面命令生成的两种图片一起提交，重新核对字体边界、9 仓和 7 个存储节点；图中的“待实现、计划、按需”必须与详细路线保持一致。
+
+```sh
+mmdc -i docs/diagrams/knowledge-technical-roadmap.mmd -o docs/diagrams/knowledge-technical-roadmap.svg -b '#181a1b' -I knowledge-technical-roadmap
+mmdc -i docs/diagrams/knowledge-technical-roadmap.mmd -o docs/diagrams/knowledge-technical-roadmap.png -b '#181a1b' -I knowledge-technical-roadmap -s 2
+```
+
+工作台保留字节一致的路线图快照，并补充私有实现文件导航；共享路线、仓库职责和数据库归属以本仓文档为源同步。原协作图继续说明组件如何协作，路线图说明交付顺序与数据落点，两图各有用途。
