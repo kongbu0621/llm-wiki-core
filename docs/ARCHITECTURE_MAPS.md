@@ -120,9 +120,9 @@ flowchart TB
 
 实线表示已有接口或机制；虚线按标注表示计划接入或按需组合。职责包含目标设计，不代表所有功能已实现、宿主已接入或部署完成。箭头表示调用或委托方向，结果通过相应接口返回；它们不全部表示代码依赖。
 
-[![知识库相关仓库协作：7 个 Public 组件与 2 个 Private 仓库](diagrams/knowledge-repositories.svg)](diagrams/knowledge-repositories.png?raw=true)
+[![知识库相关仓库协作：7 个 Public 组件与 2 个 Private 仓库](diagrams/knowledge-repositories.svg)](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/3a5fb3c35dffb09598d8182ee730a32daf24c349/docs/diagrams/knowledge-repositories.png)
 
-[高清原图（点击放大）](diagrams/knowledge-repositories.png?raw=true) · [SVG 图文件](diagrams/knowledge-repositories.svg) · [Mermaid 图源](diagrams/knowledge-repositories.mmd) · [生成说明](diagrams/README.md)
+[高清原图（点击放大）](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/3a5fb3c35dffb09598d8182ee730a32daf24c349/docs/diagrams/knowledge-repositories.png) · [SVG 图文件](diagrams/knowledge-repositories.svg) · [Mermaid 图源](diagrams/knowledge-repositories.mmd) · [生成说明](diagrams/README.md)
 
 | 类型 | 仓库 | 职责与边界 |
 | --- | --- | --- |

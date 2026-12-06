@@ -1,10 +1,10 @@
 # 知识库协作图源与生成
 
-[协作图与职责说明](../ARCHITECTURE_MAPS.md#repositories) · [高清原图（点击放大）](knowledge-repositories.png?raw=true) · [SVG](knowledge-repositories.svg) · [Mermaid 源码](knowledge-repositories.mmd)
+[协作图与职责说明](../ARCHITECTURE_MAPS.md#repositories) · [高清原图（点击放大）](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/3a5fb3c35dffb09598d8182ee730a32daf24c349/docs/diagrams/knowledge-repositories.png) · [SVG](knowledge-repositories.svg) · [Mermaid 源码](knowledge-repositories.mmd)
 
 本图含 7 个 Public 组件与 2 个 Private 仓库，共 9 个节点、4 个职责区域、14 条连线。两个私有仓库的名称与职责经所有者确认公开，仓库内容仍由各自权限保护；公共组件可由不同应用复用。实线表示已有接口或机制，虚线按标注表示计划接入或按需组合；不表示全部实现、安装或部署完成。
 
-固定深色背景 `#181a1b`、深蓝节点 `#162b40`、浅蓝文字 `#98c8ff` 与细灰连线 `#777e87`。SVG 使用固有宽高及原生文字；PNG 以两倍比例导出，尺寸为 3124 × 4054 像素。点击图或高清链接打开带 `?raw=true` 的 PNG，浏览器可切换适合窗口和原始尺寸并滚动查看。
+固定深色背景 `#181a1b`、深蓝节点 `#162b40`、浅蓝文字 `#98c8ff` 与细灰连线 `#777e87`。SVG 使用固有宽高及原生文字；PNG 以两倍比例导出，尺寸为 3124 × 4054 像素。点击图或高清链接直接打开固定提交的 PNG 原始地址，浏览器可切换适合窗口和原始尺寸并滚动查看；使用原图域名，避免 GitHub 同仓页面导航拦截 `?raw=true`。
 
 编辑唯一 `.mmd` 图源后，将 SVG 和 PNG 一起生成并提交。使用已有 Mermaid CLI 12.2.0 / Mermaid 12.3.0、Firefox 与 Noto Sans CJK SC 字体；不同版本或字体可能改变布局。保留 `htmlLabels: false` 和 `flowchart.useMaxWidth: false`。
 
