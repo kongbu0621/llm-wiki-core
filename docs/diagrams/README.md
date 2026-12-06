@@ -26,7 +26,7 @@ mmdc -i docs/diagrams/knowledge-repositories.mmd -o docs/diagrams/knowledge-repo
 
 主图沿用固定深色和蓝色风格；技术主节点使用 `#203e5a` 和较亮边框突出主题，仓库节点保持 `#162b40`。SVG 固有尺寸约为 1753 × 3251，两倍 PNG 为 **3506 × 6502 像素**。文档展示 SVG，点击打开固定公共提交的 PNG 原始地址，浏览器可切换原始尺寸并滚动查看。
 
-[交付与数据库补图](knowledge-delivery-storage.svg)保留上一版的流程和 D1～D7 存储解释，三种文件 `knowledge-delivery-storage.mmd/svg/png` 是原图的字节一致副本，PNG 为 **2474 × 5124**。它是辅助视图，主入口优先展示技术用途连线；生成时将下方命令文件名改为 `knowledge-delivery-storage`。保留副本中的固定 SVG ID 不影响以独立图片展示。
+[交付与数据库补图](knowledge-delivery-storage.svg)保留上一版的流程和 D1～D7 存储解释，三种文件 `knowledge-delivery-storage.mmd/svg/png` 是原图的字节一致副本，PNG 为 **2474 × 5124**。它保留作交付流程参考，数据库关系主入口已改为下方的新图；生成时将下方命令文件名改为 `knowledge-delivery-storage`。保留副本中的固定 SVG ID 不影响以独立图片展示。
 
 ```sh
 mmdc -i docs/diagrams/knowledge-technical-roadmap.mmd -o docs/diagrams/knowledge-technical-roadmap.svg -b '#181a1b' -I knowledge-technical-roadmap
@@ -34,3 +34,22 @@ mmdc -i docs/diagrams/knowledge-technical-roadmap.mmd -o docs/diagrams/knowledge
 ```
 
 提交前核对六项技术的目标仓库和线上用途、9 仓覆盖、模型与内容端口边界、计划状态及 D 编号；检查节点和边标签是否裁切、原图点击放大是否可用。工作台同步两张图各自的 Mermaid/SVG/PNG 快照，保持字节一致，并补充私有实现文件导航。原协作图继续说明组件如何协作，技术主图说明方法如何应用，交付补图说明先做什么及数据落点。
+
+<a id="database-map"></a>
+
+## 从数据库展开管理者与使用方
+
+[数据库关系图与七张表](../DATABASE_MAP.md) · [高清原图](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/b0e19fd13e20cdd0b40e16f23e5fcf003b5b631c/docs/diagrams/knowledge-database-map.png) · [SVG](knowledge-database-map.svg) · [Mermaid 图源](knowledge-database-map.mmd)
+
+`knowledge-database-map.mmd` 是数据库视图唯一图源。按 D1～D7 七组存储分别展开相关仓库，共 **33 个可见节点（7 存储、25 仓库关系、1 图例）、25 条用途连线**，覆盖同样的 9 个仓库。**9 条实线**表示管理所属记录，**16 条虚线**表示经接口使用、引用或交回宿主保存。计划/可选状态按文字区分，不按线型推断。
+
+每组左侧是存储、右侧纵向排列参与仓库；D3 文件与 D7 派生索引用圆角框，五组 SQLite 状态/内容存储用圆柱。D2 是可对应多个物理实例的逻辑角色，D7 不包括未经确认的 Graphiti 时态事实存储。组间不可见连线只控制排版。
+
+沿用固定深蓝配色，并为连线标签设置完全不透明背景，避免线条穿过文字。SVG 固有尺寸约 **925 × 3947**，两倍 PNG 为 **1850 × 7894**；点击打开固定提交的原始 PNG，可切换原始尺寸并滚动查看。
+
+```sh
+mmdc -i docs/diagrams/knowledge-database-map.mmd -o docs/diagrams/knowledge-database-map.svg -b '#181a1b' -I knowledge-database-map
+mmdc -i docs/diagrams/knowledge-database-map.mmd -o docs/diagrams/knowledge-database-map.png -b '#181a1b' -I knowledge-database-map -s 2
+```
+
+仍使用本页记录的 Mermaid/Firefox 配置。提交前按七张表逐行核对 4/8/2/3/2/3/3 条关系、所属记录和访问方式，检查已实现/计划边界、文字完整、深蓝配色及原图放大。工作台同步三份图资产及共享说明，私有实现入口单列。

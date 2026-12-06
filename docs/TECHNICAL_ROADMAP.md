@@ -128,13 +128,18 @@
 | [infra-local-hand](https://github.com/kongbu0621/infra-local-hand)<br/>Public | **按需：受限执行并返回可核对证据。** 在获准机器和目录中执行具体任务。 | **输入：** 宿主或 P 委托的任务、允许范围及约束。<br/>**产出：** 执行状态、结果、文件清单和封存证据。 | **D6：jobs.sqlite + 工作/证据文件；Ledger 归档可选。** 只负责执行事实，不替 P 验收或替 K 判定知识有效。 |
 | [infra-artifact-ledger](https://github.com/kongbu0621/infra-artifact-ledger)<br/>Public | **支撑：保存准确输入、结果与证据。** 让每一步的实际依据和结果能够核对。 | **输入：** 原材料、实际模型输入输出、成果与验证证据。<br/>**产出：** 内容身份、不可变版本、来源引用及保存/读取回执。 | **D2 内容 SQLite：** 元数据与 BLOB。保存成功只确认内容操作；不代替任务完成、质量合格或发布决定。 |
 
-## 交付顺序与数据库：辅助视图
+<a id="交付顺序与数据库辅助视图"></a>
+<a id="database-view"></a>
 
-下面保留交付与存储图，用来查看先实现哪段使用流程及其数据落点；技术到仓库的用途以本页上方主图为入口。两张图都不表示新增能力已经实现或部署。
+## 从数据库出发：存储与各仓库的关系
 
-[![材料整理的交付流程与数据库归属补图](diagrams/knowledge-delivery-storage.svg)](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/10d06bd3a2860e9d119b82c4498dcf4eb8f4d69a/docs/diagrams/knowledge-delivery-storage.png)
+以 **D1～D7 七组数据库或存储区**为中心，用 25 条用途连线展开管理者与使用方。实线表示管理所属记录，虚线表示经接口使用、准确引用或交回宿主保存；箭头不是数据流或直接数据库连接。已有、计划和可选状态以文字为准。
 
-[放大交付与存储补图](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/10d06bd3a2860e9d119b82c4498dcf4eb8f4d69a/docs/diagrams/knowledge-delivery-storage.png) · [补图源文件](diagrams/knowledge-delivery-storage.mmd) · [九仓协作关系](ARCHITECTURE_MAPS.md#repositories)
+[![数据库与存储到九个仓库的关系图](diagrams/knowledge-database-map.svg)](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/b0e19fd13e20cdd0b40e16f23e5fcf003b5b631c/docs/diagrams/knowledge-database-map.png)
+
+[打开数据库高清原图，点击放大](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/b0e19fd13e20cdd0b40e16f23e5fcf003b5b631c/docs/diagrams/knowledge-database-map.png) · [七组存储逐仓文字表](DATABASE_MAP.md#database-usage-tables) · [完整数据库说明](DATABASE_MAP.md) · [Mermaid 图源](diagrams/knowledge-database-map.mmd)
+
+七组是存储角色，不是七个必须新建的数据库；同名仓库重复展示不增加实例。Wiki 不单独建库，共用 SQLite 也不允许跨组件任意改表。旧[交付流程图](diagrams/knowledge-delivery-storage.svg)保留作流程参考；交付顺序见下表。
 
 ## 先交付什么，分别由谁实现
 
