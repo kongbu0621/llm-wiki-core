@@ -2,9 +2,9 @@
 
 **以数据库或存储区为中心，沿连线看相关仓库。** 本图覆盖 7 个 Public 组件与 2 个 Private 仓库，包含 D1～D7 七组存储角色、25 条用途连线；不是七个必须新建的数据库实例，也不是安装或部署清单。
 
-[![数据库与存储到九个仓库的关系图](diagrams/knowledge-database-map.svg)](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/b0e19fd13e20cdd0b40e16f23e5fcf003b5b631c/docs/diagrams/knowledge-database-map.png)
+[![数据库与存储到九个仓库的关系图](diagrams/knowledge-database-map.svg)](https://github.com/kongbu0621/llm-wiki-core/raw/1e3d6b53b6d24e670f0e115888bb5e9cb6d71a2d/docs/diagrams/knowledge-database-map.png)
 
-[打开高清原图，点击放大](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/b0e19fd13e20cdd0b40e16f23e5fcf003b5b631c/docs/diagrams/knowledge-database-map.png) · [SVG](diagrams/knowledge-database-map.svg) · [Mermaid 图源](diagrams/knowledge-database-map.mmd) · [生成说明](diagrams/README.md#database-map)
+[打开高清原图，点击放大](https://github.com/kongbu0621/llm-wiki-core/raw/1e3d6b53b6d24e670f0e115888bb5e9cb6d71a2d/docs/diagrams/knowledge-database-map.png) · [SVG](diagrams/knowledge-database-map.svg) · [Mermaid 图源](diagrams/knowledge-database-map.mmd) · [生成说明](diagrams/KNOWLEDGE_DIAGRAMS.md#database-map)
 
 图中从存储展开参与者，**箭头不表示数据流向或可以直接连接数据库**。实线表示组件管理所属记录的规则及写入；虚线表示通过管理者接口、宿主端口使用数据，或交回结果由宿主保存。计划/可选状态写在节点及线上，线型不代表实现状态。公共组件可以供其他宿主复用。
 

@@ -1,89 +1,17 @@
 # 知识库视图：架构、仓库协作、技术与数据存储
 
-2026-12-06。本文集中保存三张公共组件视图及可编辑 Mermaid 图源，并由相关仓库首页链接到同一份图源。**图二的当前协作范围是 7 个 Public 组件与 2 个 Private 应用／内容仓库，共 9 个仓库；图一采用通用角色解释较宽范围的架构和存储。** **这是目标设计与实现顺序的说明，不是能力全部交付或部署成功的证明。**
+本文保存知识库组件的架构、协作、技术及存储视图。本仓包含独立的图源、SVG、高清 PNG 和配套文字说明，导航与放大链接均访问本仓版本。**核心范围为 7 个 Public 组件与 2 个 Private 应用／内容仓库，共 9 仓；图一另用通用角色表示设计、工程与业务上下文。工作台另保留 13 仓生态参考图，两种范围分别标明。** **这是目标设计与实现顺序的说明，不是能力全部交付或部署成功的证明。**
 
 两个新公共组件当前仍处于设计与初始化阶段；文中的“已有”指集成宿主的源码基础，不代表本仓提供工作台，也不代表某个部署已经升级。关系图是接口协作图，不是安装依赖清单。箭头旁的文字说明其含义；虚线用于经宿主适配、可选能力、参考或验收约束，不代表所有虚线都有相同运行状态。
 
 <a id="architecture"></a>
-## 图一：架构、仓库职责与数据存储总图（七个 public 组件仓库及宿主角色）
+## 图一：九仓组件架构与数据存储（含支撑和业务上下文）
 
-回答“公共组件分几层、业务语义落在哪里、数据库保存什么”。同一张图覆盖 K、P、Local Hand 以及各自的数据归属；理论资料、工程规范、经验内容库、宿主工作台及业务应用以通用角色表示。下图以已有工作台的嵌入式组合为落地示例；其他宿主可提供不同存储适配，并不要求公共库只能使用 SQLite。
+回答“公共组件分几层、业务语义落在哪里、数据库保存什么”。同一张图覆盖 K、P、Local Hand 以及各自的数据归属；工作台与经验库使用已确认的真实仓库名；理论资料、工程规范和具体业务应用以通用角色表示，不增加核心协作仓库。下图以已有工作台的嵌入式组合为落地示例；其他宿主可提供不同存储适配，并不要求公共库只能使用 SQLite。
 
-```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 290, "nodeSpacing": 28, "rankSpacing": 42}}}%%
-flowchart TB
-    U["人 / 获准的 AI 使用者"]
-    subgraph SUPPORT["横向支撑层：设计依据与工程方法"]
-        T["宿主理论与设计资料<br/>讨论来源与架构推导"]
-        SOP["宿主工程规范<br/>流程、测试、Review 与证据规则"]
-    end
-    subgraph APP["业务应用层：具体含义、权限与采用决定"]
-        WB["宿主工作台<br/>材料、阅读、搜索、编辑、任务与发布"]
-        FB["具体业务应用 · 接入待实现<br/>领域研究、业务制作与成果验收"]
-    end
-    subgraph KNOW["知识与内容层"]
-        W["llm-wiki-core · 待实现<br/>生成候选与更新提案，交宿主保存"]
-        S["knowledge-semantics · 待实现<br/>定义版本、关系、证据与血缘机制"]
-        K["domain-operational-knowledge-core · K<br/>正式知识审查、有效版本、采用与反馈"]
-        EX["宿主经验内容库<br/>经验正文、案例、适用条件与修订"]
-    end
-    subgraph EXEC["生产控制与执行层：按业务需要使用"]
-        P["control-production-plane · P<br/>目标、任务尝试、执行协调与验证"]
-        H["infra-local-hand<br/>获准机器执行、原任务状态与证据"]
-    end
-    subgraph INFRA["公共基础层：模型调用与内容保存机制"]
-        R["infra-model-runtime<br/>模型配置、调用身份、预算与恢复"]
-        L["infra-artifact-ledger<br/>准确内容、稳定身份与不可变版本"]
-    end
-    subgraph DATA["数据持久化与存储层：逻辑归属，不代表新增仓库或统一一个库"]
-        DB[("工作台协调 SQLite<br/>业务、任务和 Runtime 调用记录")]
-        CONTENT[("Ledger 内容存储<br/>版本元数据与原文 / 成果文件")]
-        KS[("K 自有状态存储<br/>知识版本、审查、采用与反馈")]
-        PS[("P 自有状态存储<br/>生产运行、尝试与验收记录")]
-        HS[("Local Hand 自有状态与文件<br/>执行账本、工作副本、封存证据")]
-        DOC[("各文档库分别保存<br/>Markdown、Git 历史与证据文件")]
-        INDEX[("可选派生索引 · 待建设<br/>全文 / 向量 / 图投影，可重建")]
-        MEDIA[("业务应用存储 · 待设计实现<br/>业务状态、输入素材与成果文件")]
-    end
-    subgraph MODEL["外部模型服务：计算资源，不属于数据库层"]
-        LOCAL["本地模型"]
-        CLOUD["商业模型"]
-    end
-    U --> WB
-    U -.->|"目标产品"| FB
-    T -.->|"设计依据"| WB
-    SOP -.->|"工程方法"| WB
-    FB -.->|"计划：研究输入与反馈"| WB
-    WB -.->|"计划：输入与候选交付"| W
-    WB -.->|"计划：语义查询"| S
-    W -.->|"计划：仅依赖轻量合同"| S
-    W -.->|"计划：经宿主模型端口"| R
-    WB -->|"已有：按配置提案与发布"| EX
-    WB -.->|"正式知识需求"| K
-    WB -.->|"生产任务需求"| P
-    P -->|"已有执行适配"| H
-    P -->|"已有可选采用与反馈"| K
-    P -->|"已有成果归档"| L
-    K -->|"已有材料读写"| L
-    H -->|"已有可选归档"| L
-    WB -->|"已有模型调用"| R
-    WB -->|"已有准确内容保存"| L
-    WB -->|"所属业务记录"| DB
-    R -->|"既有同库事务协作"| DB
-    S -.->|"计划：宿主存储适配"| DB
-    S -.->|"可选：查询适配"| INDEX
-    L -->|"准确内容与版本"| CONTENT
-    K -->|"知识状态"| KS
-    P -->|"生产状态"| PS
-    H -->|"执行状态与证据"| HS
-    T -->|"本仓文档与历史"| DOC
-    SOP -->|"本仓规程与历史"| DOC
-    EX -->|"本仓经验正文与历史"| DOC
-    FB -.->|"未来业务持久化"| MEDIA
-    R --> LOCAL
-    R --> CLOUD
+[![九仓组件架构与数据存储：固定深蓝配色](diagrams/knowledge-component-architecture.svg)](https://github.com/kongbu0621/llm-wiki-core/raw/1e3d6b53b6d24e670f0e115888bb5e9cb6d71a2d/docs/diagrams/knowledge-component-architecture.png)
 
-```
+[高清原图（点击放大）](https://github.com/kongbu0621/llm-wiki-core/raw/1e3d6b53b6d24e670f0e115888bb5e9cb6d71a2d/docs/diagrams/knowledge-component-architecture.png) · [SVG](diagrams/knowledge-component-architecture.svg) · [Mermaid 图源](diagrams/knowledge-component-architecture.mmd) · [生成说明](diagrams/KNOWLEDGE_DIAGRAMS.md)
 
 - **图中的支撑层不是运行时必经链。** 理论和工程规范提供依据。K/P/Local Hand 已有自己的实现与适配，但宿主的新 Wiki 集成不能继承这些验收结果；图中明确标示已有、计划和按需关系。
 - **语义含义在业务层。** 领域模块或版本化定义包拥有术语、适用条件和采用规则；knowledge-semantics 提供通用机制。人和 AI 都可以提出候选，采用依据是业务规则与明确决定。
@@ -120,9 +48,9 @@ flowchart TB
 
 实线表示已有接口或机制；虚线按标注表示计划接入或按需组合。职责包含目标设计，不代表所有功能已实现、宿主已接入或部署完成。箭头表示调用或委托方向，结果通过相应接口返回；它们不全部表示代码依赖。
 
-[![知识库相关仓库协作：7 个 Public 组件与 2 个 Private 仓库](diagrams/knowledge-repositories.svg)](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/3a5fb3c35dffb09598d8182ee730a32daf24c349/docs/diagrams/knowledge-repositories.png)
+[![知识库相关仓库协作：7 个 Public 组件与 2 个 Private 仓库](diagrams/knowledge-repositories.svg)](https://github.com/kongbu0621/llm-wiki-core/raw/1e3d6b53b6d24e670f0e115888bb5e9cb6d71a2d/docs/diagrams/knowledge-repositories.png)
 
-[高清原图（点击放大）](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/3a5fb3c35dffb09598d8182ee730a32daf24c349/docs/diagrams/knowledge-repositories.png) · [SVG 图文件](diagrams/knowledge-repositories.svg) · [Mermaid 图源](diagrams/knowledge-repositories.mmd) · [生成说明](diagrams/README.md)
+[高清原图（点击放大）](https://github.com/kongbu0621/llm-wiki-core/raw/1e3d6b53b6d24e670f0e115888bb5e9cb6d71a2d/docs/diagrams/knowledge-repositories.png) · [SVG 图文件](diagrams/knowledge-repositories.svg) · [Mermaid 图源](diagrams/knowledge-repositories.mmd) · [生成说明](diagrams/KNOWLEDGE_DIAGRAMS.md)
 
 | 类型 | 仓库 | 职责与边界 |
 | --- | --- | --- |
@@ -147,9 +75,9 @@ flowchart TB
 
 以 **Ontology、Graphiti、RAPTOR、GraphRAG、OWL 2、Harness** 为主节点，分别连向采用它们的仓库。每根线写明用途；一项技术涉及多个组件，就分别连线。同名仓库在各组重复展示同一组件，数据库作为节点中的辅助说明。
 
-[![六项技术与九个仓库的应用关系：30 条用途连线](diagrams/knowledge-technical-roadmap.svg)](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/10d06bd3a2860e9d119b82c4498dcf4eb8f4d69a/docs/diagrams/knowledge-technical-roadmap.png)
+[![六项技术与九个仓库的应用关系：30 条用途连线](diagrams/knowledge-technical-roadmap.svg)](https://github.com/kongbu0621/llm-wiki-core/raw/1e3d6b53b6d24e670f0e115888bb5e9cb6d71a2d/docs/diagrams/knowledge-technical-roadmap.png)
 
-[打开高清原图，点击放大](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/10d06bd3a2860e9d119b82c4498dcf4eb8f4d69a/docs/diagrams/knowledge-technical-roadmap.png) · [沿线阅读六种实际用法、存储归属与交付说明](TECHNICAL_ROADMAP.md) · [Mermaid 图源](diagrams/knowledge-technical-roadmap.mmd)
+[打开高清原图，点击放大](https://github.com/kongbu0621/llm-wiki-core/raw/1e3d6b53b6d24e670f0e115888bb5e9cb6d71a2d/docs/diagrams/knowledge-technical-roadmap.png) · [沿线阅读六种实际用法、存储归属与交付说明](TECHNICAL_ROADMAP.md) · [Mermaid 图源](diagrams/knowledge-technical-roadmap.mmd)
 
 实线表示设计中的实现、应用或结果消费职责；虚线表示支撑、材料或按需关系，具体以线上文字为准。这里的连线不表示已经集成，也不是安装依赖。模型、内容和完整语义查询经宿主端口组合，公共组件不依赖私有工作台。Wiki 和语义组件仍待实现。
 
@@ -157,6 +85,6 @@ flowchart TB
 
 ## 图源与维护
 
-本文件是架构、协作、技术与数据存储视图的统一入口；协作关系图与技术路线图的唯一源码分别在 [协作 Mermaid](diagrams/knowledge-repositories.mmd) 和 [路线 Mermaid](diagrams/knowledge-technical-roadmap.mmd)，架构角色图源码保留在本文件。完整应用生态的仓库总览由宿主保存；公开视图中的通用角色不是新建仓库、服务或运行依赖。调整职责、依赖方向或技术顺序时，同时核对本仓 [README](../README.md) 与 [knowledge-semantics 的职责说明](https://github.com/kongbu0621/knowledge-semantics/blob/main/README.md)，保留已实现、待实现和可选范围的区分。相关仓库的 README 展示同一张 9 仓协作图和职责表，引用固定提交保留审阅版本；宿主可保留与公开图源字节一致的快照。固定提交链接用于保留本次评审版本。
+本文件是架构、协作、技术与数据存储视图的统一入口；协作关系图与技术路线图的唯一源码分别在 [协作 Mermaid](diagrams/knowledge-repositories.mmd) 和 [路线 Mermaid](diagrams/knowledge-technical-roadmap.mmd)，架构图源码在 [架构 Mermaid](diagrams/knowledge-component-architecture.mmd)。完整应用生态的仓库总览由宿主保存；公开视图中的通用角色不是新建仓库、服务或运行依赖。调整职责、依赖方向或技术顺序时，同时核对本仓 [README](../README.md) 与 [knowledge-semantics 的职责说明](https://github.com/kongbu0621/knowledge-semantics/blob/main/README.md)，保留已实现、待实现和可选范围的区分。相关仓库各自保存共享图稿、说明和职责表，README 通过本仓链接展示；共享图关系变化时同步各仓版本，并核对图源及图片摘要。原图链接固定到本仓保存图片的提交，不能只换 SVG 而遗漏放大用 PNG。
 
 本文公开的是已确认的仓库名称、职责与接口关系，不包含私有正文、业务配置、部署路径或凭据。组件的当前 API、版本与验收状态以各自仓库为准。

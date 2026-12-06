@@ -2,9 +2,9 @@
 
 **从技术出发看实现：一项技术连到哪些仓库，每个仓库具体用它做什么。** 主图以 Ontology、Graphiti、RAPTOR、GraphRAG、OWL 2、Harness 为六个中心，画出 30 条带用途的连线，覆盖已确认的 7 个 Public 组件和 2 个 Private 仓库。数据库标在仓库节点中作为辅助信息。
 
-[![六条技术路线的实际应用：技术到九个仓库的用途连线](diagrams/knowledge-technical-roadmap.svg)](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/10d06bd3a2860e9d119b82c4498dcf4eb8f4d69a/docs/diagrams/knowledge-technical-roadmap.png)
+[![六条技术路线的实际应用：技术到九个仓库的用途连线](diagrams/knowledge-technical-roadmap.svg)](https://github.com/kongbu0621/llm-wiki-core/raw/1e3d6b53b6d24e670f0e115888bb5e9cb6d71a2d/docs/diagrams/knowledge-technical-roadmap.png)
 
-[打开高清原图，点击放大](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/10d06bd3a2860e9d119b82c4498dcf4eb8f4d69a/docs/diagrams/knowledge-technical-roadmap.png) · [SVG](diagrams/knowledge-technical-roadmap.svg) · [Mermaid 图源](diagrams/knowledge-technical-roadmap.mmd) · [生成说明](diagrams/README.md)
+[打开高清原图，点击放大](https://github.com/kongbu0621/llm-wiki-core/raw/1e3d6b53b6d24e670f0e115888bb5e9cb6d71a2d/docs/diagrams/knowledge-technical-roadmap.png) · [SVG](diagrams/knowledge-technical-roadmap.svg) · [Mermaid 图源](diagrams/knowledge-technical-roadmap.mmd) · [生成说明](diagrams/KNOWLEDGE_DIAGRAMS.md)
 
 每组先看上面的技术，再沿各条线看下面的仓库和线上用途。同名仓库在多个技术组中重复展示，始终是同一个组件；六组是不同方法的应用视图，没有串行执行含义。
 
@@ -135,9 +135,9 @@
 
 以 **D1～D7 七组数据库或存储区**为中心，用 25 条用途连线展开管理者与使用方。实线表示管理所属记录，虚线表示经接口使用、准确引用或交回宿主保存；箭头不是数据流或直接数据库连接。已有、计划和可选状态以文字为准。
 
-[![数据库与存储到九个仓库的关系图](diagrams/knowledge-database-map.svg)](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/b0e19fd13e20cdd0b40e16f23e5fcf003b5b631c/docs/diagrams/knowledge-database-map.png)
+[![数据库与存储到九个仓库的关系图](diagrams/knowledge-database-map.svg)](https://github.com/kongbu0621/llm-wiki-core/raw/1e3d6b53b6d24e670f0e115888bb5e9cb6d71a2d/docs/diagrams/knowledge-database-map.png)
 
-[打开数据库高清原图，点击放大](https://raw.githubusercontent.com/kongbu0621/llm-wiki-core/b0e19fd13e20cdd0b40e16f23e5fcf003b5b631c/docs/diagrams/knowledge-database-map.png) · [七组存储逐仓文字表](DATABASE_MAP.md#database-usage-tables) · [完整数据库说明](DATABASE_MAP.md) · [Mermaid 图源](diagrams/knowledge-database-map.mmd)
+[打开数据库高清原图，点击放大](https://github.com/kongbu0621/llm-wiki-core/raw/1e3d6b53b6d24e670f0e115888bb5e9cb6d71a2d/docs/diagrams/knowledge-database-map.png) · [七组存储逐仓文字表](DATABASE_MAP.md#database-usage-tables) · [完整数据库说明](DATABASE_MAP.md) · [Mermaid 图源](diagrams/knowledge-database-map.mmd)
 
 七组是存储角色，不是七个必须新建的数据库；同名仓库重复展示不增加实例。Wiki 不单独建库，共用 SQLite 也不允许跨组件任意改表。旧[交付流程图](diagrams/knowledge-delivery-storage.svg)保留作流程参考；交付顺序见下表。
 
