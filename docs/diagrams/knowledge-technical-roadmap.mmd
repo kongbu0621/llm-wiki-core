@@ -29,9 +29,9 @@ config:
   flowchart:
     htmlLabels: false
     useMaxWidth: false
-    wrappingWidth: 340
+    wrappingWidth: 255
     nodeSpacing: 28
-    rankSpacing: 45
+    rankSpacing: 55
     padding: 18
     diagramPadding: 24
     curve: basis
@@ -44,43 +44,95 @@ config:
     .flowchart-link { stroke-width: 1px; }
 ---
 flowchart TB
-    NOW("已有源码基础 · 工作台 + Runtime + Ledger<br/>材料、修订、阅读、文字搜索、模型调用机制<br/>经验库提供材料；源码具备不等于全部已部署")
-    subgraph FIRST["优先交付：材料变成可读、可编辑、有依据的研究稿 · 新流程待实现"]
-        PREP("① 工作台 + 语义组件<br/>核对权限，冻结材料版本、任务策略、基础修订<br/>语义组件表达少量业务定义与证据合同<br/>任务及语义记录 → D1；材料准确内容 → D2")
-        GEN("② Wiki 核心 + Runtime<br/>Wiki 组织证据，经宿主模型端口调用 Runtime<br/>生成主张与证据标识，程序组装正文和引用<br/>调用与预算 → D1；实际输入输出 → D2")
-        SAVE("③ 工作台 + Ledger<br/>检查来源与质量，保存新研究稿或旧稿更新提案<br/>读回准确版本，再阅读、编辑、审阅与发布<br/>业务状态 → D1；正文版本 → D2<br/>Wiki 无独立数据库；候选交宿主保存")
-        PREP -->|冻结输入| GEN -->|候选及依据| SAVE
+    GUIDE("技术应用关系图 · 六项技术对应九个仓库<br/>实线：实现、应用或消费职责；虚线：支撑、材料或按需关系<br/>均为本项目设计映射，不表示已经集成，也不是安装依赖<br/>同名仓库重复展示同一组件；D1～D7 为存储编号")
+    classDef technology fill:#203e5a,stroke:#8bbbea,stroke-width:2px,color:#b8daff,font-size:19px;
+    subgraph ROUTE_O["1 · Ontology · 领域建模：技术 → 仓库 → 具体用途"]
+        direction TB
+        T_O("Ontology · 领域建模<br/>先明确：有哪些概念、关系与适用条件？<br/>首片从最小业务定义开始"):::technology
+        O_WB("knowledge-intake-workbench<br/>业务宿主 · Private<br/>D1：业务定义与采用规则")
+        T_O -->|"定义：术语含义与适用条件"| O_WB
+        O_S("knowledge-semantics<br/>待实现 · Public<br/>D1：经宿主保存定义版本与关系")
+        T_O -->|"表达：概念、类型与版本合同"| O_S
+        O_W("llm-wiki-core<br/>待实现 · Public<br/>D1 / D2：候选经工作台保存")
+        T_O -->|"消费：按指定定义整理和生成"| O_W
+        O_K("domain-operational-<br/>knowledge-core<br/>K · Public<br/>D4：knowledge.sqlite")
+        T_O -. "按需：正式知识的条件与准入口径" .-> O_K
     end
-    NOW --> PREP
-        SEARCH("页面组织与检索 · 待扩展<br/>工作台：页面、权限、检索与索引适配<br/>语义组件：关系与查询；Wiki：有据综合<br/>页面状态 D1 / 正文 D2 / 可重建索引 D7<br/>按需评估 RAPTOR、GraphRAG")
-        MAINT("持续维护 · 待扩展<br/>语义组件：来源变化、血缘与影响查询<br/>工作台：维护任务、冲突处理、采用与抽检<br/>Wiki：绑定基础修订的更新提案<br/>任务及关系 D1 / 新旧正文版本 D2<br/>按需评估 Graphiti、OWL 2")
-        USE("正式知识与机器生产 · 按需接入<br/>K：审查、生效、采用、反馈 → D4<br/>P：生产任务、尝试与验收 → D5<br/>Local Hand：获准执行与证据 → D6<br/>内容引用 D2；普通阅读不要求这条支路")
-    SAVE --> SEARCH
-    SAVE --> MAINT
-    SAVE -. 按业务需求 .-> USE
-    RULE("每条新增流程一起验收<br/>权限、准确版本、引用与实际质量；原请求接续、预算与人工成本<br/>新记录的迁移和恢复；跨库进度可查，部分成功不冒充完成<br/>Ontology 从业务所需定义开始；Harness 复用宿主和 Runtime，机器任务才按需用 P / Local Hand")
-    SEARCH ~~~ RULE
-    MAINT ~~~ RULE
-    USE ~~~ RULE
-    subgraph DATA["数据库与文件存储层 · D 编号对应上方流程；表示数据归属，不表示部署数量"]
-        subgraph SHARED["工作台知识流程：复用现有存储"]
-            D1[("D1 · 宿主协调 SQLite<br/>knowledge-intake-workbench：业务、修订、任务<br/>infra-model-runtime：调用、用量、预算<br/>knowledge-semantics：定义、关系、血缘（计划）<br/>llm-wiki-core：候选由工作台保存，不另建库<br/>同库仍通过接口操作各自记录")]
-            D2[("D2 · Ledger SQLite<br/>infra-artifact-ledger<br/>稳定身份、不可变版本、来源与操作回执<br/>当前内容字节存在 BLOB<br/>其他组件保存准确引用，不另建可编辑正文库")]
-            D3[("D3 · Git + Markdown / 文件<br/>engineering-experience · 私有经验库<br/>经验正文、案例、条件与证据<br/>按准确 Git 版本或 Ledger 版本接入<br/>文件库，不要求运行数据库")]
-        end
-        subgraph OPTIONAL["按需使用的组件：已有各自存储；新知识流程接入仍需验证"]
-            D4[("D4 · knowledge.sqlite<br/>domain-operational-knowledge-core · K<br/>正式知识版本、审查、生效、采用与反馈<br/>内容经 Ledger 引用")]
-            D5[("D5 · runs.sqlite<br/>control-production-plane · P<br/>生产运行、尝试、验收与接续<br/>成果经 Ledger 归档")]
-            D6[("D6 · jobs.sqlite + 工作与证据文件<br/>infra-local-hand<br/>获准机器任务、状态、结果与封存证据<br/>Ledger 归档为可选能力")]
-        end
-        D7[("D7 · 检索派生数据 · 按需设计<br/>工作台组织索引；语义组件提供关系与血缘<br/>全文 / 向量 / 图投影：保留来源及索引版本，可重建<br/>不要求现在新增向量库或图数据库")]
-        D1 ~~~ D4
-        D2 ~~~ D5
-        D3 ~~~ D6
-        D4 ~~~ D7
-        D5 ~~~ D7
-        D6 ~~~ D7
+    subgraph ROUTE_G["2 · Graphiti · 时态关系：技术 → 仓库 → 具体用途"]
+        direction TB
+        T_G("Graphiti · 时态关系<br/>要回答：当时是什么，现在发生了什么变化？<br/>候选引擎；接入与后端待评估"):::technology
+        G_S("knowledge-semantics<br/>待实现 · Public<br/>定义 / 血缘 D1；时态后端待选")
+        T_G -->|"主责：适配时态关系与历史查询"| G_S
+        G_WB("knowledge-intake-workbench<br/>业务宿主 · Private<br/>D1：查询与维护任务")
+        T_G -->|"应用：时间查询、安排变更维护"| G_WB
+        G_W("llm-wiki-core<br/>待实现 · Public<br/>D1 / D2：更新提案经宿主保存")
+        T_G -->|"消费：根据影响结果生成更新提案"| G_W
+        G_R("infra-model-runtime<br/>模型调用 · Public<br/>D1：调用状态与预算")
+        T_G -. "支撑：抽取模型调用；协议适配待验" .-> G_R
+        G_L("infra-artifact-ledger<br/>准确内容 · Public<br/>D2：SQLite 元数据 + BLOB")
+        T_G -. "支撑：准确来源版本与证据" .-> G_L
     end
-    RULE ~~~ D1
-    RULE ~~~ D2
-    RULE ~~~ D3
+    subgraph ROUTE_RA["3 · RAPTOR · 层次摘要检索：技术 → 仓库 → 具体用途"]
+        direction TB
+        T_RA("RAPTOR · 层次摘要检索<br/>要解决：长资料很多，只查零散片段不够用<br/>递归聚类与摘要，跨层召回；待评估"):::technology
+        RA_WB("knowledge-intake-workbench<br/>业务宿主 · Private<br/>D1：任务；D7：分层索引")
+        T_RA -->|"主责：索引适配、聚类建树与召回"| RA_WB
+        RA_W("llm-wiki-core<br/>待实现 · Public<br/>D2：摘要内容经宿主保存")
+        T_RA -->|"主责：逐层摘要与有依据的综合"| RA_W
+        RA_S("knowledge-semantics<br/>待实现 · Public<br/>D1：摘要节点到原文的血缘")
+        T_RA -->|"关联：摘要逐层追溯到准确来源"| RA_S
+        RA_R("infra-model-runtime<br/>模型调用 · Public<br/>D1：调用状态与预算")
+        T_RA -. "支撑：摘要调用；向量适配待验" .-> RA_R
+        RA_L("infra-artifact-ledger<br/>准确内容 · Public<br/>D2：原文与摘要内容版本")
+        T_RA -. "支撑：保存原文、摘要及来源引用" .-> RA_L
+        RA_E("engineering-experience<br/>经验库 · Private<br/>D3：Git + Markdown / 文件")
+        T_RA -. "材料：经验长文与案例集合" .-> RA_E
+    end
+    subgraph ROUTE_GR["4 · GraphRAG · 图增强检索：技术 → 仓库 → 具体用途"]
+        direction TB
+        T_GR("GraphRAG · 图增强检索<br/>要回答：跨材料、实体或主题的关联问题<br/>图与社区信息辅助检索和综合；待评估"):::technology
+        GR_WB("knowledge-intake-workbench<br/>业务宿主 · Private<br/>D1：任务；D7：图检索投影")
+        T_GR -->|"主责：授权查询、建索引与检索路由"| GR_WB
+        GR_S("knowledge-semantics<br/>待实现 · Public<br/>D1：类型化关系与来源")
+        T_GR -->|"主责：实体关系、来源与查询适配"| GR_S
+        GR_W("llm-wiki-core<br/>待实现 · Public<br/>D2：综合候选经宿主保存")
+        T_GR -->|"主责：综合获准证据、保留引用"| GR_W
+        GR_R("infra-model-runtime<br/>模型调用 · Public<br/>D1：调用状态与预算")
+        T_GR -. "支撑：抽取和摘要调用；新协议待验" .-> GR_R
+        GR_L("infra-artifact-ledger<br/>准确内容 · Public<br/>D2：原文与派生内容版本")
+        T_GR -. "支撑：固定材料、社区摘要及证据" .-> GR_L
+        GR_E("engineering-experience<br/>经验库 · Private<br/>D3：Git + Markdown / 文件")
+        T_GR -. "材料：跨案例的实体与关联证据" .-> GR_E
+    end
+    subgraph ROUTE_OWL["5 · OWL 2 · 形式语义与推理：技术 → 仓库 → 具体用途"]
+        direction TB
+        T_OWL("OWL 2 · 形式语义与推理<br/>要检查：明确声明的公理能推出什么，有无冲突？<br/>受限子域按需采用；不替代事实核验"):::technology
+        OWL_S("knowledge-semantics<br/>待实现 · Public<br/>D1：公理版本与推理依据")
+        T_OWL -->|"主责：形式表达与推理器适配"| OWL_S
+        OWL_WB("knowledge-intake-workbench<br/>业务宿主 · Private<br/>D1：业务公理与处理结果")
+        T_OWL -->|"应用：定义公理、展示检查并处理"| OWL_WB
+        OWL_L("infra-artifact-ledger<br/>准确内容 · Public<br/>D2：证据与导出结果内容")
+        T_OWL -. "支撑：固定规则材料与证据版本" .-> OWL_L
+    end
+    subgraph ROUTE_H["6 · Harness · 执行与评估约束：技术 → 仓库 → 具体用途"]
+        direction TB
+        T_H("Harness · 执行与评估约束<br/>要保证：任务按权限、预算和验收规则完成<br/>复用已有机制；新增流程仍需接入验证"):::technology
+        H_WB("knowledge-intake-workbench<br/>业务宿主 · Private<br/>D1：任务、策略与采用记录")
+        T_H -->|"主责：有界步骤、权限、质量与采用"| H_WB
+        H_R("infra-model-runtime<br/>模型调用 · Public<br/>D1：调用、预算与恢复状态")
+        T_H -. "支撑：调用身份、预算与故障接续" .-> H_R
+        H_K("domain-operational-<br/>knowledge-core<br/>K · Public<br/>D4：knowledge.sqlite")
+        T_H -. "按需：核对正式知识资格、记录使用" .-> H_K
+        H_P("control-production-plane<br/>P · Public<br/>D5：runs.sqlite")
+        T_H -. "按需：生产任务、尝试与验收" .-> H_P
+        H_H("infra-local-hand<br/>获准机器执行 · Public<br/>D6：jobs.sqlite + 工作 / 证据文件")
+        T_H -. "按需：受限执行并返回可核对证据" .-> H_H
+        H_L("infra-artifact-ledger<br/>准确内容 · Public<br/>D2：输入输出与验证证据")
+        T_H -. "支撑：保存准确输入、结果与证据" .-> H_L
+    end
+    GUIDE ~~~ ROUTE_O
+    ROUTE_O ~~~ ROUTE_G
+    ROUTE_G ~~~ ROUTE_RA
+    ROUTE_RA ~~~ ROUTE_GR
+    ROUTE_GR ~~~ ROUTE_OWL
+    ROUTE_OWL ~~~ ROUTE_H
