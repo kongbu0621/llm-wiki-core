@@ -1,6 +1,6 @@
 # llm-wiki-core
 
-**公共组件视图三图（覆盖八个 public 仓库）：** [架构与数据存储总图](docs/ARCHITECTURE_MAPS.md#architecture) · [public 仓库关系图](docs/ARCHITECTURE_MAPS.md#repositories) · [技术路线图](docs/ARCHITECTURE_MAPS.md#route)。统一图源含仓库职责、数据库与文件归属、当前状态和可选边界；应用的完整仓库总图由宿主维护。
+**公共组件视图三图（7 个公共组件及 2 个宿主侧角色）：** [架构与数据存储总图](docs/ARCHITECTURE_MAPS.md#architecture) · [知识库组件协作关系图](docs/ARCHITECTURE_MAPS.md#repositories) · [技术路线图](docs/ARCHITECTURE_MAPS.md#route)。统一图源含仓库职责、数据库与文件归属、当前状态和可选边界；应用的完整仓库总图由宿主维护。
 
 可复用的 Python LLM Wiki 核心组件，计划将获准材料整理成带来源的草稿、结构化主张和引用，并为已有内容生成绑定基础修订版本的更新提案。
 
@@ -44,7 +44,6 @@ Wiki 提供可持续阅读、关联和修订的知识内容；LLM Wiki 在此基
 | [infra-local-hand](https://github.com/kongbu0621/infra-local-hand) | 在获准机器上执行任务并返回状态与证据 | 可作为材料来源或外部执行能力；生成文字不等于获得机器执行权限 |
 | 业务应用、工作台或 Agent | 管理业务任务、选材权限、内容修订、编辑、采用与发布 | 调用本组件并持久保存任务和候选依据；负责页面交互、当前权限与恢复接续 |
 | 业务领域定义或定义包 | 明确术语、关系含义、适用条件与采用规则 | 使用语义组件表达和版本化；本仓消费指定版本，不自行重定义业务口径 |
-| [local-llm-cross-platform-benchmark](https://github.com/kongbu0621/local-llm-cross-platform-benchmark) | 保存限定条件下的模型实测、质量与性能记录及可复现依据 | 可提供选型与评价参考；硬件性能、任务质量及生产资格分别验证，专用接入尚未实现 |
 
 代码依赖计划保持单向：**Wiki 核心使用 knowledge-semantics 的轻量合同，语义组件不反向依赖 Wiki 核心。** 完整语义查询、存储和模型能力由宿主通过适配接口提供；公共库不依赖维护者的私有应用。
 
