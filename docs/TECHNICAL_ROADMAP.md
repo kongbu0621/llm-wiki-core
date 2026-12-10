@@ -221,6 +221,18 @@ RAG-Anything 将文档解析与 LightRAG 检索结合，适合试验需要同时
 
 用同一批获准材料和同一组问题对比“解析后做文字检索”和“加入多模态检索”。分别核对找到正确证据的问题数、能打开准确原页和图表的引用数，并记录每份材料的处理时间和模型费用，再据此决定是否接入。
 
+#### 选型依据与验证问题
+
+RAG-Anything 由香港大学 HKUDS 团队以 MIT 许可证开源。论文第一作者为 Zirui Guo，通讯作者为黄超（Chao Huang）。[项目仓库](https://github.com/HKUDS/RAG-Anything) · [论文署名](https://arxiv.org/abs/2510.12323) · [港大教师主页](https://datascience.hku.hk/people/chao-huang/)
+
+| 公开证据 | 可以据此判断什么 |
+| --- | --- |
+| 独立团队的 FRMCS 铁路通信规范研究 | 研究人员用正文、表格和图构建知识图谱，检索需求涉及的组件与功能，输出需求矩阵供人工复核。论文报告了对验证实验室设计的帮助，长期线上引用质量仍缺少数据。[案例论文](https://www.researchgate.net/publication/407549593_AI-based_Requirement_Processing_to_Support_Validation_of_Future_Railway_Mobile_Communication) |
+| 同团队的 DeepTutor | v0.4.0 将默认检索后端改为 `raganything`，可据此核实教学软件在这个版本的集成情况。[发布说明](https://github.com/HKUDS/DeepTutor/releases/tag/v0.4.0) |
+| 作者的 DocBench 实验 | 按 RAG-Anything / LightRAG 的顺序，多模态题准确率为 76.3% / 59.7%，纯文本题为 85.0% / 85.0%，材料无法回答的题目为 46.0% / 46.8%。原页引用是否准确要另外实测。[论文表 2](https://arxiv.org/html/2510.12323v1#S3.T2) |
+
+用同一版数据库关系图做一对测试题。一题问“谁写入模型调用预算，记录存在哪里”，核对组件、连线方向和存储位置，并从回答点回该版本的原图。另一题只给这张图，问图中未标注的预算上限金额，检查系统能否指出证据不足。可回答题的证据命中、原图定位和无答案题的正确拒答分别计数。出现真实图表检索需求后，再用上述结果与耗时、费用共同判断是否接入。
+
 ## 实施和验收时共同守住的边界
 
 - **版本与权限：** 任务绑定准确材料、定义、策略与目标修订；读取、处理和采用时按业务合同核对当前权限，不能只凭旧快照放行。
