@@ -208,6 +208,56 @@
 
 Embedding、重排、多格式解析和第三方引擎的 API、版本及容量仍需单独选型与验收，不能推断当前 Runtime 已提供所有模型任务协议。更换生成模型不自动要求重建全部检索索引；改变 embedding 空间或索引规则时，按对应版本明确重建范围。
 
+<a id="rag-anything"></a>
+### RAG-Anything 多模态检索候选
+
+RAG-Anything 将文档解析与 LightRAG 检索结合，适合试验需要同时读正文、图和表的问题。例如，仓库职责表可以通过文字搜索找到模型预算的负责人，而判断架构图上箭头指向哪个组件，可能还要读图例。首批研究稿沿用显式选材和准确文字引用。等真实材料出现这类图表问题时，再评估此候选。[上游实现](https://github.com/HKUDS/RAG-Anything/tree/97bd0a0ef49bc2e99e55c8977b838f4388fcf759) · [方法论文](https://arxiv.org/abs/2510.12323)
+
+| 环节 | 试验中如何使用和核对 |
+| --- | --- |
+| 工作台检索与 Ledger | 工作台按当前权限取材和返回结果。D7 保存可重建的图与向量索引，每条命中指向 D2 中准确的材料版本。用更新原件、撤销读权两个用例检查旧索引。 |
+| Wiki 成稿与业务语义 | Wiki 从宿主取得获准的候选证据。文字引用按原片段核验，图表引用须能打开同一版本的原页并定位对应图表。图像描述和自动抽取的关系供核对，业务层确定定义，语义组件记录版本和依据。 |
+| 模型调用与 Runtime | 分别验证文本、视觉模型和向量化接口能否由宿主经 Runtime 调用。用同一任务检查三种情况：有读权但无模型调用许可时，材料不会被发送；正常调用的消耗计入任务预算；回执丢失后可按原请求查询，重试不会造成重复扣费。 |
+
+用同一批获准材料和同一组问题对比“解析后做文字检索”和“加入多模态检索”。分别核对找到正确证据的问题数、能打开准确原页和图表的引用数，并记录每份材料的处理时间和模型费用，再据此决定是否接入。
+
+#### 选型依据与验证问题
+
+RAG-Anything 由香港大学 HKUDS 团队以 MIT 许可证开源。论文第一作者为 Zirui Guo，通讯作者为黄超（Chao Huang）。[项目仓库](https://github.com/HKUDS/RAG-Anything) · [论文署名](https://arxiv.org/abs/2510.12323) · [港大教师主页](https://datascience.hku.hk/people/chao-huang/)
+
+| 公开证据 | 可以据此判断什么 |
+| --- | --- |
+| 独立团队的 FRMCS 铁路通信规范研究 | 研究人员用正文、表格和图构建知识图谱，检索需求涉及的组件与功能，输出需求矩阵供人工复核。论文报告了对验证实验室设计的帮助，长期线上引用质量仍缺少数据。[案例论文](https://www.researchgate.net/publication/407549593_AI-based_Requirement_Processing_to_Support_Validation_of_Future_Railway_Mobile_Communication) |
+| 同团队的 DeepTutor | v0.4.0 将默认检索后端改为 `raganything`，可据此核实教学软件在这个版本的集成情况。[发布说明](https://github.com/HKUDS/DeepTutor/releases/tag/v0.4.0) |
+
+<a id="multimodal-retrieval-options"></a>
+#### 按资料选择检索方案
+
+| 资料与问题 | 优先评估什么 | 如何核验结果 |
+| --- | --- | --- |
+| 已有 Markdown 职责表和 Mermaid 图源 | 直接查同一版本的表格、节点、连线标签和图例。 | 例如 D1 连到 Runtime，标签说明 Runtime 管理调用身份、状态、预算与恢复。图例把箭头定义为从存储展开参与者，按这个含义解释并引用原图。[本仓数据库图源](diagrams/knowledge-database-map.mmd) |
+| PDF 正文和表格需要定位到原页 | 先试 Docling，将解析结果中的页码和可用区域坐标关联到材料版本。 | 与已有文字检索对照，检查表头、数值和页码能否一起找回，并从引用打开同版原页。[Docling](https://github.com/docling-project/docling) · [文档结构](https://docling-project.github.io/docling/concepts/docling_document/) |
+| 扫描页里的图在文字检索中反复漏掉 | 试 ColPali / ColQwen2，用页面图像找候选页。 | 找到页面后另行核对箭头和表格数值。ColQwen2 v1.0 的检索训练集为英文，应单测中文材料。[ColPali](https://github.com/illuin-tech/colpali) · [模型说明](https://huggingface.co/vidore/colqwen2-v1.0) |
+| 一个问题的证据分散在多份文档、图表和组件关系中 | 评估 HKUDS/LightRAG 1.5+。它结合具体实体与高层主题检索，并支持增量索引。 | 例如“模型调用中断后，谁保存原请求、谁核对预算、谁决定能否继续成稿？”逐项检查是否找全职责、每条结论能否回到正确版本。[LightRAG 方法论文](https://aclanthology.org/2025.findings-emnlp.568/) |
+
+**优先评估 LightRAG 主仓的依据是维护方向。** 两篇论文的第一作者均为 Zirui Guo，通讯作者均为黄超。LightRAG v1.5.0 已合入 RAG-Anything 的多模态处理能力，支持 Docling、MinerU 等解析器。独立 RAG-Anything 1.4.x 仍有修复，依赖限定为 `lightrag-hku<1.5`。首批文字材料继续沿用现有工作台，实际出现跨文档图表问题后，再比较完整方案。[LightRAG v1.5.0 发布说明](https://github.com/HKUDS/LightRAG/releases/tag/v1.5.0) · [RAG-Anything 维护记录](https://github.com/HKUDS/RAG-Anything/releases)
+
+<a id="multimodal-benchmarks"></a>
+#### 论文表 2、表 3 的结果
+
+以下是论文报告的问答准确率。**RAG-Anything 在两项基准的四种参评方法中均为总分第一**。DocBench 的多模态题领先当时的 LightRAG **16.6 个百分点**，纯文本题两者持平。[表 2（DocBench）](https://arxiv.org/html/2510.12323v1#S3.T2) · [表 3（MMLongBench）](https://arxiv.org/html/2510.12323v1#S3.T3)
+
+| 论文中的方法 | DocBench 总分 | DocBench 多模态 | DocBench 纯文本 | DocBench 无答案 | MMLongBench 总分 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| GPT-4o-mini | 51.2% | 43.8% | 61.0% | 49.6% | 33.5% |
+| LightRAG（当时的文本对照） | 58.4% | 59.7% | 85.0% | 46.8% | 38.9% |
+| MMGraphRAG | 61.0% | 66.0% | 67.6% | 60.5% | 37.7% |
+| RAG-Anything | **63.4%** | **76.3%** | 85.0% | 46.0% | **42.8%** |
+
+论文中的 LightRAG 仅处理文本。合入多模态能力后的 1.5+ 与独立版在本项目的中文材料上谁更准，仍待实测。保留独立 RAG-Anything 作为图表问答对照，用相同的获准材料、版本、题目和可比的模型配置检验二者，分别记录找对图、读对连线、点回准确原页和正确拒答的结果，以及耗时和费用。
+
+用同一版数据库关系图做一对测试题。一题问“谁写入模型调用预算，记录存在哪里”，核对组件、连线方向和存储位置，并从回答点回该版本的原图。另一题只给这张图，问图中未标注的预算上限金额，检查系统能否指出证据不足。可回答题的证据命中、原图定位和无答案题的正确拒答分别计数。出现真实图表检索需求后，再用上述结果与耗时、费用共同判断是否接入。
+
 ## 实施和验收时共同守住的边界
 
 - **版本与权限：** 任务绑定准确材料、定义、策略与目标修订；读取、处理和采用时按业务合同核对当前权限，不能只凭旧快照放行。
