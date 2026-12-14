@@ -2,14 +2,15 @@
 
 **知识库图与说明（本仓保存）：** [九仓组件架构与数据存储](docs/ARCHITECTURE_MAPS.md#architecture) · [知识库组件协作关系图](docs/ARCHITECTURE_MAPS.md#repositories) · [六项技术如何用于各仓库](docs/ARCHITECTURE_MAPS.md#route) · [六项技术逐仓应用表](docs/TECHNICAL_ROADMAP.md#technology-usage-tables) · [数据库关系图与七张表](docs/DATABASE_MAP.md)。图示、图源和配套说明均在本仓；协作图在下方直接展示，包含 7 个 Public 组件与 2 个 Private 仓库。
 
-可复用的 Python LLM Wiki 核心组件，计划将获准材料整理成带来源的草稿、结构化主张和引用，并为已有内容生成绑定基础修订版本的更新提案。
+可复用的 Python LLM Wiki 核心组件，将获准材料整理成带来源的候选稿和结构化主张。更新已有内容时，候选稿保留调用方指定的基础修订。
 
 它要解决的问题是：**怎样让模型帮助整理和更新知识，同时让人和程序查清依据、核对变化，并保留原内容与人工修改。**
 
-**Python 3.11+ · 0.1.0a1 源码候选 · [MIT 许可](LICENSE)**
+**Python 3.11+ · 0.1.0a2 源码候选 · [MIT 许可](LICENSE)**
 
 可从调用方给定的准确片段组装模型请求、重放结构化回复、计算正文位置并生成带版本依据的候选稿。API 仍在试用，未发布到包索引。[安装与示例](#quickstart) · [协议与验证](docs/FRAGMENTS_V1.md)
 
+<!-- knowledge-collaboration:start -->
 ## 知识库相关仓库协作关系
 
 本知识库由 **7 个 Public 组件仓库 + 2 个 Private 应用／内容仓库**协作。下图与职责表列出这 9 个仓库；私有仓库链接需要相应访问权限，公共组件可由其他宿主独立复用。
@@ -62,7 +63,7 @@ Wiki 提供可持续阅读、关联和修订的知识内容；LLM Wiki 在此基
 
 ## 与其他组件的关系
 
-以下为目标协作关系，**本仓尚未完成这些接入**。表中的职责关系不表示所有组件都是必须安装的依赖；其他公共组件首页也分别说明各自的接入状态和边界。
+本库只直接依赖 `knowledge-semantics`。下表列出各组件的协作分工。模型调用、内容保存等由宿主按需接入。
 
 | 组件或角色 | 主要职责 | 与本仓的关系与边界 |
 | --- | --- | --- |
@@ -116,9 +117,9 @@ Wiki 提供可持续阅读、关联和修订的知识内容；LLM Wiki 在此基
 | 建设项 | 首批验收重点 | 当前状态 |
 | --- | --- | --- |
 | 候选与证据合同 | 来源版本、主张、条件、证据标识和更新基线明确，缺口可表达 | 首版内存合同已验证 |
-| 正文与引用适配 | 准确映射最终正文和原文区间，拒绝未知证据、越界及超限 | 首版内存合同已验证 |
-| 宿主与 Runtime 接入 | 原任务身份、实际结果保存、回执丢失接续及当前许可核对 | 待实现与验收 |
-| 应用阅读及编辑接续 | 新稿准确读回，已有稿生成提案，保护较新的人工修订 | 待接入与验收 |
+| 正文与引用适配 | 根据已核对的片段计算正文位置，拒绝未知证据和超限输入 | 首版内存合同已验证 |
+| 宿主与 Runtime 接入 | 原任务身份、实际结果保存、回执丢失接续及当前许可核对 | 宿主隔离验证，使用固定回复 |
+| 应用阅读及编辑接续 | 新稿准确读回，已有稿生成提案，保护较新的人工修订 | 宿主隔离验证，未部署 |
 | 实际任务评价 | 结论和引用质量、必要条件、覆盖、总消耗及人工处理时间 | 待验证 |
 
 后续再按实际需求扩展来源变化检测、低风险自动采用与抽检。自动保存候选不等于自动发布；免逐条人工复核的采用必须有明确政策、版本检查、审计和可回退方式，不能用模型自评分替代授权。
@@ -129,10 +130,10 @@ Wiki 提供可持续阅读、关联和修订的知识内容；LLM Wiki 在此基
 
 <a id="quickstart"></a>
 
-在独立虚拟环境中从仓库根目录执行，先安装[核对过的语义组件版本](https://github.com/kongbu0621/knowledge-semantics/tree/15f1dffa263dddcfe7f9055efff19d1baf080f9c)。
+在独立虚拟环境中从仓库或解压后的源码包根目录执行。语义组件的不同候选提交共用 `0.1.0a1` 版本号，请按[已验证的提交](https://github.com/kongbu0621/knowledge-semantics/tree/8d603c62e2153436c0f9079f87f0cecf5b1d93cb)安装，避免沿用缺少跨来源一致性检查的旧包。
 
 ```sh
-python -m pip install "git+https://github.com/kongbu0621/knowledge-semantics.git@15f1dffa263dddcfe7f9055efff19d1baf080f9c"
+python -m pip install --force-reinstall "git+https://github.com/kongbu0621/knowledge-semantics.git@8d603c62e2153436c0f9079f87f0cecf5b1d93cb"
 python -m pip install .
 python -I examples/notes.py
 python -I -m unittest discover -s tests -v

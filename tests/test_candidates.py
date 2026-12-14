@@ -1,4 +1,5 @@
 from dataclasses import replace
+from hashlib import sha256
 import json
 import unittest
 
@@ -24,6 +25,69 @@ def reply(*claims, **fields):
 
 
 class Candidates(unittest.TestCase):
+    def test_selection_order_and_exact_v1_replay(self):
+        raw = "甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳".encode()
+        excerpts = tuple(Evidence.extract(A, raw, i, i+3) for i in range(0, len(raw), 3))
+        for size in range(1, 17):
+            with self.subTest(size=size):
+                selected = excerpts[:size][::-1]
+                task = replace(T, evidence=selected)
+                prompts = []
+
+                def model(prompt):
+                    prompts.append(prompt)
+                    data = json.loads(prompt.split("\nDATA_JSON\n", 1)[1])
+                    return reply(*(entry(i, key) for i, key in enumerate(data["evidence"])))
+
+                result = generate(task, model)
+                prompt, = prompts
+                self.assertEqual(tuple(f.claim.evidence[0] for f in result.fragments), selected)
+                head, payload = prompt.split("\nDATA_JSON\n", 1)
+                previous = head + "\nDATA_JSON\n" + json.dumps(
+                    json.loads(payload), sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+                if size == 10:
+                    # From the 0.1.0a1 wheel at e292b37, before the ordering fix.
+                    self.assertEqual(sha256(previous.encode()).hexdigest(),
+                                     "890d3cdb3e26ebe35ce6454d2ccf0b068be13462137b93b3106e8330d6ddc32e")
+                self.assertEqual(previous == prompt, size < 10)
+                for wire in (previous, prompt):
+                    self.assertTrue(task.matches_prompt(wire))
+                    self.assertFalse(task.matches_prompt(wire + " "))
+                    self.assertFalse(replace(task, context="day").matches_prompt(wire))
+
+    def test_exact_utf8_limits_including_json_escapes(self):
+        excerpts = tuple(Evidence.extract(Ref("note", str(i), "1"), b"a"*8000, 0, 8000)
+                         for i in range(5))
+        task = Task("id", "goal", excerpts)
+        room = 65536 - len(task.prompt().encode())
+        full = replace(task, context="🌱\n" + "x"*(room - 6))
+        self.assertEqual(len(full.prompt().encode()), 65536)
+        with self.assertRaises(ValueError):
+            replace(full, context=full.context + "x")
+        text = reply(entry(1, X))
+        exact = text + " "*(65536 - len(text.encode()))
+        self.assertEqual(assemble(T, exact).body, entry(1, X)["text"])
+        with self.assertRaises(ValueError):
+            assemble(T, exact + " ")
+
+    def test_conflicting_excerpts_never_reach_model(self):
+        calls = []
+        with self.assertRaises(ValueError):
+            task = replace(T, evidence=(EA, replace(EB, quote="测量\r\n🌸")))
+            generate(task, calls.append)
+        self.assertEqual(calls, [])
+
+    def test_response_identity_uses_original_bytes(self):
+        raw = reply(entry(1, X))
+        first = assemble(T, raw)
+        second = assemble(T, raw + "\n")
+        self.assertEqual(first.body, second.body)
+        self.assertEqual(first.task_digest, second.task_digest)
+        self.assertNotEqual(first.fragments[0].claim.ref, second.fragments[0].claim.ref)
+        for candidate, text in ((first, raw), (second, raw + "\n")):
+            self.assertEqual(candidate.response_digest, sha256(text.encode()).hexdigest())
+            self.assertEqual(candidate.fragments[0].claim.definitions, (TERM,))
+
     def test_replay_and_reverse_lookup(self):
         prompts = []
         def port(prompt):
