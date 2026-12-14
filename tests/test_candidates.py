@@ -186,6 +186,59 @@ class Candidates(unittest.TestCase):
         with self.assertRaises(ValueError):
             replay(replace(T, key="different"), raw, expected_digest=digest)
 
+    def test_blank_line_cannot_be_the_evidence_for_a_claim(self):
+        raw = "\ufeff\r\n温度为十度。".encode()
+        blank, fact = (Evidence.extract(A, raw, start, end)
+                       for start, end in ((0, 5), (5, len(raw))))
+        task = replace(T, evidence=(blank, fact))
+        x, y = task.sources()
+        calls = []
+        with self.assertRaises(ValueError):
+            generate(task, calls.append)
+        self.assertEqual(calls, [])
+        for ids in ((x,), (y, x), (x, y)):
+            text = reply(entry(1, *ids), entry(2, y))
+            with self.subTest(ids=ids), self.assertRaises(ValueError):
+                assemble(task, text)
+            record = replay(task, text, expected_digest=sha256(text.encode()).hexdigest())
+            self.assertTrue(record.missing_text)
+            for part in record.candidate.fragments:
+                for evidence in part.claim.evidence:
+                    evidence.verify(A, raw)
+        # An issued request can still finish with a valid second-line citation.
+        text = reply(entry(1, y))
+        self.assertEqual(assemble(task, text).fragments[0].claim.evidence, (fact,))
+        whole = replace(task, evidence=(Evidence.extract(A, raw, 0, len(raw)),))
+        self.assertIn("\\r\\n温度为十度。", whole.prompt())
+
+    def test_missing_task_text_preserves_only_the_recorded_result(self):
+        for field in ("goal", "key"):
+            task = replace(T, **{field: " \ufeff\n"})
+            with self.assertRaises(ValueError):
+                task.prompt()
+            raw = reply(entry(1, next(iter(task.sources()))))
+            with self.assertRaises(ValueError):
+                assemble(task, raw)
+            self.assertTrue(replay(task, raw, expected_digest=sha256(raw.encode()).hexdigest()).missing_text)
+
+    def test_required_text_is_checked_across_the_whole_reply(self):
+        items = [entry(i, X) for i in range(16)]
+        for field in ("id", "text"):
+            for i in (0, 7, 15):
+                claims = items.copy()
+                claims[i] = dict(items[i], **{field: "\ufeff\r\n"})
+                raw = reply(*claims, gaps="")
+                with self.subTest(field=field, i=i), self.assertRaises(ValueError):
+                    assemble(T, raw)
+                record = replay(T, raw, expected_digest=sha256(raw.encode()).hexdigest())
+                self.assertTrue(record.missing_text)
+                self.assertEqual(record.candidate.body, "\n\n".join(c["text"] for c in claims))
+                self.assertEqual(len(record.candidate.fragments), 16)
+        for raw in (reply(*items, gaps=""), reply(gaps="证据不足")):
+            record = replay(T, raw, expected_digest=sha256(raw.encode()).hexdigest())
+            self.assertFalse(record.missing_text)
+            self.assertEqual(record.candidate, assemble(T, raw))
+
     def test_capacity(self):
         items = [entry(i, X) for i in range(16)]
         self.assertEqual(len(assemble(T, reply(*items)).fragments), 16)

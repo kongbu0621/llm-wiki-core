@@ -12,6 +12,11 @@ MAX_BYTES = 65536
 MAX_LINKS = 16
 
 
+def has_text(value: str) -> bool:
+    """Check for text beyond whitespace and U+FEFF without altering the source."""
+    return type(value) is str and bool(value.replace("\ufeff", "").strip())
+
+
 def _text(value: str, limit: int, *, empty=False) -> None:
     if (type(value) is not str or "\0" in value or (not empty and not value.strip())
             or len(value.encode()) > limit):
@@ -46,7 +51,8 @@ class Task:
                 or any(type(d) is not Definition for d in self.definitions)
                 or len({d.ref for d in self.definitions}) != len(self.definitions)):
             raise ValueError("expected distinct versioned definitions")
-        _text(self.prompt(), MAX_BYTES)
+        # A snapshot must still represent previously registered v1 requests.
+        _text(self._prompt(legacy=False), MAX_BYTES)
 
     @property
     def fingerprint(self) -> str:
@@ -58,12 +64,15 @@ class Task:
 
     def prompt(self) -> str:
         """Present excerpts in selection order, including positions 10 through 16."""
+        if not has_text(self.key) or not has_text(self.goal) or any(
+                not has_text(e.quote) for e in self.evidence):
+            raise ValueError("missing task identifier, goal or excerpt text")
         return self._prompt(legacy=False)
 
     def matches_prompt(self, recorded: str) -> bool:
         """Match an exact current or previously recorded v1 request for this task."""
         return type(recorded) is str and (
-            recorded == self.prompt()
+            recorded == self._prompt(legacy=False)
             or (len(self.evidence) >= 10 and recorded == self._prompt(legacy=True))
         )
 
@@ -107,14 +116,9 @@ class Candidate:
 
 @dataclass(frozen=True, slots=True)
 class Replay:
-    """A v1 record with its original bytes and current required-text check."""
+    """A v1 candidate and its current text check. The caller keeps the raw reply."""
     candidate: Candidate
     missing_text: bool
-
-
-def _blank(value: str) -> bool:
-    # Python's strip leaves U+FEFF. Ignore it only for the presence check.
-    return not value.replace("\ufeff", "").strip()
 
 
 def _unique(pairs):
@@ -145,7 +149,8 @@ def _assemble(task: Task, response: str) -> Replay:
     if (value["contract"] != RECIPE or type(claims) is not list
             or len(claims) > MAX_LINKS or (not claims and not gaps.strip())):
         raise ValueError("unsupported contract or missing evidence")
-    missing_text = _blank(value["title"]) or (not claims and _blank(gaps))
+    missing_text = (not has_text(task.key) or not has_text(task.goal)
+                    or not has_text(value["title"]) or (not claims and not has_text(gaps)))
     used = set()
     sources = task.sources()
     digest = task.fingerprint
@@ -158,7 +163,6 @@ def _assemble(task: Task, response: str) -> Replay:
         label, text, ids = entry["id"], entry["text"], entry["sources"]
         _text(label, 128)
         _text(text, 32768)
-        missing_text = missing_text or _blank(label) or _blank(text)
         if label in used or type(ids) is not list or not ids:
             raise ValueError("duplicate claim or missing evidence")
         used.add(label)
@@ -167,6 +171,10 @@ def _assemble(task: Task, response: str) -> Replay:
             raise ValueError("too many or unknown sources")
         ref = Ref("wiki-claim", digest, raw_digest + ":" + label)
         claim = Claim(ref, text, task.definitions, tuple(sources[i] for i in ids))
+        # Old requests may contain blank lines as separate evidence keys.
+        # A claim must not cite one, even alongside a usable excerpt.
+        missing_text = (missing_text or not has_text(label) or not has_text(text)
+                        or any(not has_text(e.quote) for e in claim.evidence))
         if parts:
             body.extend(b"\n\n")
         start = len(body)
@@ -180,7 +188,7 @@ def assemble(task: Task, response: str) -> Candidate:
     """Bind a new reply to final body bytes. Title and gaps are separate fields."""
     result = _assemble(task, response)
     if result.missing_text:
-        raise ValueError("missing required reply text")
+        raise ValueError("missing required text in task, reply or citation")
     return result.candidate
 
 
