@@ -1,0 +1,4 @@
+include examples/notes.py
+include docs/*.md
+include docs/diagrams/*.md
+include docs/diagrams/knowledge-*.mmd docs/diagrams/knowledge-*.svg

@@ -1,0 +1,286 @@
+from dataclasses import replace
+from hashlib import sha256
+import json
+import unittest
+
+from knowledge_semantics import Definition, Evidence, Ref
+from llm_wiki_core import RECIPE, Task, assemble, generate, replay
+
+A, B = (Ref("sensor", key, "2") for key in ("a", "b"))
+DATA = "测量\r\n🌿".encode()
+EA, EB = (Evidence.extract(ref, DATA, 0, len(DATA)) for ref in (A, B))
+BASE = Ref("summary", "may", "1")
+TERM = Definition(Ref("biology", "plant", "2"), "counts", ("living",))
+T = Task("trial", "总结", (EA, EB), (TERM,), BASE, "night")
+X, Y = T.sources()
+
+
+def entry(i, *sources):
+    return dict(id=str(i), text="气温🌿\r\n5°", sources=sources)
+
+
+def reply(*claims, **fields):
+    return json.dumps(dict(dict(contract=RECIPE, title="标题", claims=claims, gaps="缺六月"),
+                           **fields), ensure_ascii=False)
+
+
+class Candidates(unittest.TestCase):
+    def test_selection_order_and_exact_v1_replay(self):
+        raw = "甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳".encode()
+        excerpts = tuple(Evidence.extract(A, raw, i, i+3) for i in range(0, len(raw), 3))
+        for size in range(1, 17):
+            with self.subTest(size=size):
+                selected = excerpts[:size][::-1]
+                task = replace(T, evidence=selected)
+                prompts = []
+
+                def model(prompt):
+                    prompts.append(prompt)
+                    data = json.loads(prompt.split("\nDATA_JSON\n", 1)[1])
+                    return reply(*(entry(i, key) for i, key in enumerate(data["evidence"])))
+
+                result = generate(task, model)
+                prompt, = prompts
+                self.assertEqual(tuple(f.claim.evidence[0] for f in result.fragments), selected)
+                head, payload = prompt.split("\nDATA_JSON\n", 1)
+                previous = head + "\nDATA_JSON\n" + json.dumps(
+                    json.loads(payload), sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+                if size == 10:
+                    # From the 0.1.0a1 wheel at e292b37, before the ordering fix.
+                    self.assertEqual(sha256(previous.encode()).hexdigest(),
+                                     "890d3cdb3e26ebe35ce6454d2ccf0b068be13462137b93b3106e8330d6ddc32e")
+                self.assertEqual(previous == prompt, size < 10)
+                for wire in (previous, prompt):
+                    self.assertTrue(task.matches_prompt(wire))
+                    self.assertFalse(task.matches_prompt(wire + " "))
+                    self.assertFalse(replace(task, context="day").matches_prompt(wire))
+
+    def test_exact_utf8_limits_including_json_escapes(self):
+        excerpts = tuple(Evidence.extract(Ref("note", str(i), "1"), b"a"*8000, 0, 8000)
+                         for i in range(5))
+        task = Task("id", "goal", excerpts)
+        room = 65536 - len(task.prompt().encode())
+        full = replace(task, context="🌱\n" + "x"*(room - 6))
+        self.assertEqual(len(full.prompt().encode()), 65536)
+        with self.assertRaises(ValueError):
+            replace(full, context=full.context + "x")
+        text = reply(entry(1, X))
+        exact = text + " "*(65536 - len(text.encode()))
+        self.assertEqual(assemble(T, exact).body, entry(1, X)["text"])
+        with self.assertRaises(ValueError):
+            assemble(T, exact + " ")
+
+    def test_conflicting_excerpts_never_reach_model(self):
+        calls = []
+        with self.assertRaises(ValueError):
+            task = replace(T, evidence=(EA, replace(EB, quote="测量\r\n🌸")))
+            generate(task, calls.append)
+        self.assertEqual(calls, [])
+
+    def test_response_identity_uses_original_bytes(self):
+        raw = reply(entry(1, X))
+        first = assemble(T, raw)
+        second = assemble(T, raw + "\n")
+        self.assertEqual(first.body, second.body)
+        self.assertEqual(first.task_digest, second.task_digest)
+        self.assertNotEqual(first.fragments[0].claim.ref, second.fragments[0].claim.ref)
+        for candidate, text in ((first, raw), (second, raw + "\n")):
+            self.assertEqual(candidate.response_digest, sha256(text.encode()).hexdigest())
+            self.assertEqual(candidate.fragments[0].claim.definitions, (TERM,))
+
+    def test_v1_claim_identity_survives_replay(self):
+        # Frozen digest of fixture T from the 0.1.0a1 wheel.
+        task_digest = "6bc7c8bebc601ccc8f5751650b83de30ddf7d6a8d7304b76d4fce5c7d77c3448"
+        labels = (" 论:十🌱 ", "论:十🌱")
+        raw = reply(entry(labels[0], X), entry(labels[1], Y), gaps="")
+        escaped = json.dumps(json.loads(raw), ensure_ascii=True)
+        for text in (raw, escaped):
+            with self.subTest(escaped=text == escaped):
+                digest = sha256(text.encode()).hexdigest()
+                expected = tuple(Ref("wiki-claim", task_digest, digest + ":" + label)
+                                 for label in labels)
+                current = assemble(T, text)
+                saved = replay(T, text, expected_digest=digest)
+                self.assertFalse(saved.missing_text)
+                self.assertEqual(saved.candidate, current)
+                self.assertEqual(current.task_digest, task_digest)
+                self.assertEqual(tuple(part.claim.ref for part in current.fragments), expected)
+
+    def test_replay_and_reverse_lookup(self):
+        prompts = []
+        def port(prompt):
+            prompts.append(prompt)
+            return reply(entry(1, Y), entry(2, X, Y))
+        result = generate(T, port)
+        self.assertEqual(len(prompts), 1)
+        packet = json.loads(prompts[0].split("\nDATA_JSON\n")[1])
+        self.assertEqual(packet["evidence"][Y]["source"]["key"], "b")
+        self.assertEqual(packet["definitions"][0]["conditions"], ["living"])
+        self.assertEqual(result, assemble(T, reply(entry(1, Y), entry(2, X, Y))))
+        self.assertEqual(result.base, BASE)
+        self.assertEqual(result.body, "气温🌿\r\n5°\n\n气温🌿\r\n5°")
+        first, last = result.fragments
+        self.assertNotEqual(first.claim.ref, last.claim.ref)
+        self.assertEqual(first.claim.evidence, (EB,))
+        self.assertEqual(last.claim.evidence, (EA, EB))
+        self.assertEqual(last.start, first.end + 2)
+        for part in result.fragments:
+            self.assertEqual(result.body.encode()[part.start:part.end], part.claim.text.encode())
+            for key, e in zip(part.sources, part.claim.evidence, strict=True):
+                self.assertEqual(packet["evidence"][key]["quote"].encode(), DATA)
+                self.assertEqual(packet["evidence"][key]["source"]["key"], e.source.key)
+
+    def test_reverse_citations_across_versions_and_repeated_claims(self):
+        newer = replace(A, version="3")
+        originals = {A: "旧：甲\r\n".encode(), newer: "新：乙🌱\r\n".encode()}
+        start = len("旧：".encode())
+        old, new = (Evidence.extract(ref, raw, start, len(raw) - 2)
+                    for ref, raw in originals.items())
+        task = replace(T, evidence=(old, new))
+        x, y = task.sources()
+        raw = reply(entry(1, y, x), entry(2, x))
+        result = assemble(task, raw)
+        first, second = result.fragments
+        self.assertEqual(first.sources, (y, x))
+        self.assertEqual(first.claim.evidence, (new, old))
+        self.assertEqual(second.sources, (x,))
+        self.assertEqual(second.claim.evidence, (old,))
+        self.assertEqual(first.claim.text, second.claim.text)
+        self.assertEqual(second.start, first.end + 2)
+        for part in result.fragments:
+            for key, evidence in zip(part.sources, part.claim.evidence, strict=True):
+                ref = {x: A, y: newer}[key]
+                evidence.verify(ref, originals[ref])
+
+    def test_binding(self):
+        for kw in (dict(key="other"), dict(goal="another"), dict(context="day"),
+                   dict(base=None), dict(definitions=()), dict(evidence=(EB, EA)),
+                   dict(evidence=(replace(EA, source=replace(A, version="3")), EB))):
+            with self.assertRaises(ValueError):
+                assemble(replace(T, **kw), reply(entry(1, X)))
+
+    def test_strict_output(self):
+        for invalid in (reply(entry(1, X), entry(1, Y)), reply(entry(1, X, X)),
+                        reply(entry(1)), reply(entry(1, 1)), reply(entry(1, "unseen")),
+                        reply(entry(1, X), extra=""), reply(entry(1, Y), contract="other"),
+                        reply(entry(1, X), title="\x00"), reply(entry(1, X), gaps="a"*4097),
+                        reply(gaps=" "), reply(claims={}), reply({"id":"a"}),
+                        '{"title":"one",' + reply()[1:], "["*2000 + "]"*2000):
+            with self.subTest(value=invalid[:32]), self.assertRaises(ValueError):
+                assemble(T, invalid)
+        self.assertEqual(assemble(T, reply()).fragments, ())
+
+    def test_required_reply_text_cannot_be_just_bom_and_separators(self):
+        blank = " \ufeff\u0085\n\ufeff\u001c"
+        for raw in (reply(gaps=blank), reply(entry(1, X), title=blank),
+                    reply(dict(entry(1, X), id=blank)),
+                    reply(entry(1, X), dict(entry(2, Y), text=blank))):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                assemble(T, raw)
+            record = replay(T, raw, expected_digest=sha256(raw.encode()).hexdigest())
+            self.assertTrue(record.missing_text)
+            self.assertEqual(record.candidate.gaps, json.loads(raw)["gaps"])
+        self.assertEqual(record.candidate.body, entry(1, X)["text"] + "\n\n" + blank)
+        text = blank + "甲" + blank
+        raw = reply(dict(entry(1, X), id=text, text=text), title=text, gaps="")
+        result = generate(T, lambda prompt: raw)
+        self.assertEqual((result.title, result.body), (text, text))
+        self.assertEqual(result.fragments[0].end, len(text.encode()))
+        self.assertEqual(assemble(T, reply(gaps=text)).gaps, text)
+
+    def test_recorded_reply_still_requires_digest_structure_and_source_binding(self):
+        raw = reply(entry(1, X, Y))
+        digest = sha256(raw.encode()).hexdigest()
+        record = replay(T, raw, expected_digest=digest)
+        self.assertFalse(record.missing_text)
+        self.assertEqual(record.candidate, assemble(T, raw))
+        for text in (raw + "\n", reply(entry(1, X, Y), title="\ufeff")):
+            with self.assertRaises(ValueError):
+                replay(T, text, expected_digest=digest)
+        for invalid in (reply(gaps=" "), reply(entry(1, X, X), title="\ufeff"),
+                        reply(entry(1, "unseen"), title="\ufeff"), '{"title":"a",' + raw[1:]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                replay(T, invalid, expected_digest=sha256(invalid.encode()).hexdigest())
+        with self.assertRaises(ValueError):
+            replay(replace(T, key="different"), raw, expected_digest=digest)
+
+    def test_blank_line_cannot_be_the_evidence_for_a_claim(self):
+        raw = "\ufeff\r\n温度为十度。".encode()
+        blank, fact = (Evidence.extract(A, raw, start, end)
+                       for start, end in ((0, 5), (5, len(raw))))
+        task = replace(T, evidence=(blank, fact))
+        x, y = task.sources()
+        calls = []
+        with self.assertRaises(ValueError):
+            generate(task, calls.append)
+        self.assertEqual(calls, [])
+        for ids in ((x,), (y, x), (x, y)):
+            text = reply(entry(1, *ids), entry(2, y))
+            with self.subTest(ids=ids), self.assertRaises(ValueError):
+                assemble(task, text)
+            record = replay(task, text, expected_digest=sha256(text.encode()).hexdigest())
+            self.assertTrue(record.missing_text)
+            for part in record.candidate.fragments:
+                for evidence in part.claim.evidence:
+                    evidence.verify(A, raw)
+        # An issued request can still finish with a valid second-line citation.
+        text = reply(entry(1, y))
+        self.assertEqual(assemble(task, text).fragments[0].claim.evidence, (fact,))
+        whole = replace(task, evidence=(Evidence.extract(A, raw, 0, len(raw)),))
+        self.assertIn("\\r\\n温度为十度。", whole.prompt())
+
+    def test_missing_task_text_preserves_only_the_recorded_result(self):
+        for field in ("goal", "key"):
+            task = replace(T, **{field: " \ufeff\n"})
+            with self.assertRaises(ValueError):
+                task.prompt()
+            raw = reply(entry(1, next(iter(task.sources()))))
+            with self.assertRaises(ValueError):
+                assemble(task, raw)
+            self.assertTrue(replay(task, raw, expected_digest=sha256(raw.encode()).hexdigest()).missing_text)
+
+    def test_required_text_is_checked_across_the_whole_reply(self):
+        items = [entry(i, X) for i in range(16)]
+        for field in ("id", "text"):
+            for i in (0, 7, 15):
+                claims = items.copy()
+                claims[i] = dict(items[i], **{field: "\ufeff\r\n"})
+                raw = reply(*claims, gaps="")
+                with self.subTest(field=field, i=i), self.assertRaises(ValueError):
+                    assemble(T, raw)
+                record = replay(T, raw, expected_digest=sha256(raw.encode()).hexdigest())
+                self.assertTrue(record.missing_text)
+                self.assertEqual(record.candidate.body, "\n\n".join(c["text"] for c in claims))
+                self.assertEqual(len(record.candidate.fragments), 16)
+        for raw in (reply(*items, gaps=""), reply(gaps="证据不足")):
+            record = replay(T, raw, expected_digest=sha256(raw.encode()).hexdigest())
+            self.assertFalse(record.missing_text)
+            self.assertEqual(record.candidate, assemble(T, raw))
+
+    def test_capacity(self):
+        items = [entry(i, X) for i in range(16)]
+        self.assertEqual(len(assemble(T, reply(*items)).fragments), 16)
+        for invalid in (reply(*items, entry(17, X)), reply(*items[:-1], entry(16, X, Y)),
+                        reply(*items, title="a"*513), reply(*items)+" "*65536):
+            with self.assertRaises(ValueError):
+                assemble(T, invalid)
+        for n in (8192, 8193):
+            e = Evidence.extract(A, b"a"*n, 0, n)
+            if n == 8192:
+                Task("bounded", "ok", (e,))
+            else:
+                with self.assertRaises(ValueError):
+                    Task("overflow", "no", (e,))
+        with self.assertRaises(ValueError):
+            replace(T, context="\n"*32768)
+        with self.assertRaises(ValueError):
+            replace(T, definitions=(TERM, TERM))
+
+    def test_call_failure_does_not_retry(self):
+        calls = []
+        def fail(prompt):
+            calls.append(prompt)
+            raise TimeoutError
+        with self.assertRaises(TimeoutError):
+            generate(T, fail)
+        self.assertEqual(calls, [T.prompt()])
