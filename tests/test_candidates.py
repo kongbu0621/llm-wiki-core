@@ -112,6 +112,28 @@ class Candidates(unittest.TestCase):
                 self.assertEqual(packet["evidence"][key]["quote"].encode(), DATA)
                 self.assertEqual(packet["evidence"][key]["source"]["key"], e.source.key)
 
+    def test_reverse_citations_across_versions_and_repeated_claims(self):
+        newer = replace(A, version="3")
+        originals = {A: "旧：甲\r\n".encode(), newer: "新：乙🌱\r\n".encode()}
+        start = len("旧：".encode())
+        old, new = (Evidence.extract(ref, raw, start, len(raw) - 2)
+                    for ref, raw in originals.items())
+        task = replace(T, evidence=(old, new))
+        x, y = task.sources()
+        raw = reply(entry(1, y, x), entry(2, x))
+        result = assemble(task, raw)
+        first, second = result.fragments
+        self.assertEqual(first.sources, (y, x))
+        self.assertEqual(first.claim.evidence, (new, old))
+        self.assertEqual(second.sources, (x,))
+        self.assertEqual(second.claim.evidence, (old,))
+        self.assertEqual(first.claim.text, second.claim.text)
+        self.assertEqual(second.start, first.end + 2)
+        for part in result.fragments:
+            for key, evidence in zip(part.sources, part.claim.evidence, strict=True):
+                ref = {x: A, y: newer}[key]
+                evidence.verify(ref, originals[ref])
+
     def test_binding(self):
         for kw in (dict(key="other"), dict(goal="another"), dict(context="day"),
                    dict(base=None), dict(definitions=()), dict(evidence=(EB, EA)),
