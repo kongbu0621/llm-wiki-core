@@ -6,14 +6,15 @@
 
 它要解决的问题是：**怎样让模型帮助整理和更新知识，同时让人和程序查清依据、核对变化，并保留原内容与人工修改。**
 
-**当前状态：设计与仓库初始化阶段（2026-12-05）· 计划以 Python 库交付 · [MIT 许可](LICENSE)。** 当前仅有说明与初始化文件，尚无可安装实现、稳定 API 或已验证的应用接入。下文描述目标职责和建设顺序，不代表功能已经可用。
+**Python 3.11+ · 0.1.0a1 源码候选 · [MIT 许可](LICENSE)**
 
-<!-- knowledge-collaboration:start -->
+可从调用方给定的准确片段组装模型请求、重放结构化回复、计算正文位置并生成带版本依据的候选稿。API 仍在试用，未发布到包索引。[安装与示例](#quickstart) · [协议与验证](docs/FRAGMENTS_V1.md)
+
 ## 知识库相关仓库协作关系
 
 本知识库由 **7 个 Public 组件仓库 + 2 个 Private 应用／内容仓库**协作。下图与职责表列出这 9 个仓库；私有仓库链接需要相应访问权限，公共组件可由其他宿主独立复用。
 
-实线表示已有接口或机制；虚线按文字标明计划接入或按需组合。箭头表示调用或委托，结果通过对应接口返回。图中包含目标职责，已有组件接口不代表工作台已经完成全部接入或部署；两个新组件仍待实现。
+实线表示已有接口或机制；虚线按文字标明计划接入或按需组合。箭头表示调用或委托，结果通过对应接口返回。图中包含目标职责，已有组件接口不代表工作台已经完成全部接入或部署；图中的计划状态保留绘制时点，当前代码范围见首版建设表。
 
 [![知识库相关仓库协作关系图：7 个 Public 组件与 2 个 Private 仓库](docs/diagrams/knowledge-repositories.svg)](https://github.com/kongbu0621/llm-wiki-core/raw/1e3d6b53b6d24e670f0e115888bb5e9cb6d71a2d/docs/diagrams/knowledge-repositories.png)
 
@@ -27,8 +28,8 @@
 | --- | --- | --- |
 | Private | [knowledge-intake-workbench](https://github.com/kongbu0621/knowledge-intake-workbench) | 业务宿主：材料、阅读、搜索、编辑、权限、任务策略、质量验收、采用与发布；提供模型、内容、语义查询及存储适配 |
 | Private | [engineering-experience](https://github.com/kongbu0621/engineering-experience) | 保存经验正文、成功与失败案例、适用条件、证据和 Git 修订；经验收录不自动完成 K 准入 |
-| Public | [llm-wiki-core](https://github.com/kongbu0621/llm-wiki-core) | 待实现：组织获准证据、生成草稿候选、组装与检查引用、提出绑定基础修订的更新提案；候选由宿主保存和采用 |
-| Public | [knowledge-semantics](https://github.com/kongbu0621/knowledge-semantics) | 待实现：定义版本、概念关系、证据关联、血缘及影响查询；具体含义与采用规则由业务层定义 |
+| Public | [llm-wiki-core](https://github.com/kongbu0621/llm-wiki-core) | 组织获准证据、生成草稿候选、组装与检查引用、提出绑定基础修订的更新提案；候选由宿主保存和采用 |
+| Public | [knowledge-semantics](https://github.com/kongbu0621/knowledge-semantics) | 定义版本、概念关系、证据关联、血缘及影响查询；具体含义与采用规则由业务层定义 |
 | Public | [domain-operational-knowledge-core（K）](https://github.com/kongbu0621/domain-operational-knowledge-core) | 正式运行知识的审查、生效、采用、反馈、修订与退役；按需接入，不是普通阅读的前置 |
 | Public | [control-production-plane（P）](https://github.com/kongbu0621/control-production-plane) | 生产目标、任务尝试、执行协调、验收和接续；已有 K、Local Hand、Ledger 适配，不据此推断工作台生产链已接通 |
 | Public | [infra-local-hand](https://github.com/kongbu0621/infra-local-hand) | 获准机器任务的执行、状态、结果与封存证据；可以经 P 或由应用按需直接委托 |
@@ -75,13 +76,13 @@ Wiki 提供可持续阅读、关联和修订的知识内容；LLM Wiki 在此基
 | 业务应用、工作台或 Agent | 管理业务任务、选材权限、内容修订、编辑、采用与发布 | 调用本组件并持久保存任务和候选依据；负责页面交互、当前权限与恢复接续 |
 | 业务领域定义或定义包 | 明确术语、关系含义、适用条件与采用规则 | 使用语义组件表达和版本化；本仓消费指定版本，不自行重定义业务口径 |
 
-代码依赖计划保持单向：**Wiki 核心使用 knowledge-semantics 的轻量合同，语义组件不反向依赖 Wiki 核心。** 完整语义查询、存储和模型能力由宿主通过适配接口提供；公共库不依赖维护者的私有应用。
+代码依赖保持单向：**Wiki 核心使用 knowledge-semantics 的轻量合同，语义组件不反向依赖 Wiki 核心。** 完整语义查询、存储和模型能力由宿主通过适配接口提供；公共库不依赖维护者的私有应用。
 
 两个公共仓库不意味着两套网络服务或两个数据库。首期以嵌入式库组合；宿主管理数据库及事务，各组件通过明确接口操作自己负责的记录，不直接改写其他组件的表。
 
 ## 在应用中的使用流程
 
-以下为首批目标流程，具体 API、字段和容量限制将在实现时定义并验证。
+以下为首批目标流程，候选 API 和容量限制见[首版协议](docs/FRAGMENTS_V1.md)。
 
 1. **准备与冻结。** 应用核对材料读取和模型处理许可，绑定任务目标、准确来源版本、所用语义定义版本、生成策略及目标稿基础修订。
 2. **组织与调用。** 核心组织有界上下文，通过宿主模型端口调用 Runtime；应用保存实际发送的输入、原调用身份和实际返回结果。
@@ -114,8 +115,8 @@ Wiki 提供可持续阅读、关联和修订的知识内容；LLM Wiki 在此基
 
 | 建设项 | 首批验收重点 | 当前状态 |
 | --- | --- | --- |
-| 候选与证据合同 | 来源版本、主张、条件、证据标识和更新基线明确，缺口可表达 | 待实现 |
-| 正文与引用适配 | 准确映射最终正文和原文区间，拒绝未知证据、越界及超限 | 待实现 |
+| 候选与证据合同 | 来源版本、主张、条件、证据标识和更新基线明确，缺口可表达 | 首版内存合同已验证 |
+| 正文与引用适配 | 准确映射最终正文和原文区间，拒绝未知证据、越界及超限 | 首版内存合同已验证 |
 | 宿主与 Runtime 接入 | 原任务身份、实际结果保存、回执丢失接续及当前许可核对 | 待实现与验收 |
 | 应用阅读及编辑接续 | 新稿准确读回，已有稿生成提案，保护较新的人工修订 | 待接入与验收 |
 | 实际任务评价 | 结论和引用质量、必要条件、覆盖、总消耗及人工处理时间 | 待验证 |
@@ -126,6 +127,17 @@ Wiki 提供可持续阅读、关联和修订的知识内容；LLM Wiki 在此基
 
 ## 开始了解
 
-目前可从本 README 的职责表和流程评估接入边界；还没有安装命令、可运行示例或稳定公共 API。后续将随实现补齐接口、独立安装示例和对应验收证据，并分别标明代码能力、验证范围及实际应用接入状态。
+<a id="quickstart"></a>
+
+在独立虚拟环境中从仓库根目录执行，先安装[核对过的语义组件版本](https://github.com/kongbu0621/knowledge-semantics/tree/15f1dffa263dddcfe7f9055efff19d1baf080f9c)。
+
+```sh
+python -m pip install "git+https://github.com/kongbu0621/knowledge-semantics.git@15f1dffa263dddcfe7f9055efff19d1baf080f9c"
+python -m pip install .
+python -I examples/notes.py
+python -I -m unittest discover -s tests -v
+```
+
+[示例](examples/notes.py)由调用方提供固定的模型回复，演示如何区分有据陈述和未知项。
 
 本项目采用 [MIT License](LICENSE)。
