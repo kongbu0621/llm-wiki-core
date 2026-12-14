@@ -4,7 +4,7 @@ import json
 import unittest
 
 from knowledge_semantics import Definition, Evidence, Ref
-from llm_wiki_core import RECIPE, Task, assemble, generate
+from llm_wiki_core import RECIPE, Task, assemble, generate, replay
 
 A, B = (Ref("sensor", key, "2") for key in ("a", "b"))
 DATA = "测量\r\n🌿".encode()
@@ -151,6 +151,40 @@ class Candidates(unittest.TestCase):
             with self.subTest(value=invalid[:32]), self.assertRaises(ValueError):
                 assemble(T, invalid)
         self.assertEqual(assemble(T, reply()).fragments, ())
+
+    def test_required_reply_text_cannot_be_just_bom_and_separators(self):
+        blank = " \ufeff\u0085\n\ufeff\u001c"
+        for raw in (reply(gaps=blank), reply(entry(1, X), title=blank),
+                    reply(dict(entry(1, X), id=blank)),
+                    reply(entry(1, X), dict(entry(2, Y), text=blank))):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                assemble(T, raw)
+            record = replay(T, raw, expected_digest=sha256(raw.encode()).hexdigest())
+            self.assertTrue(record.missing_text)
+            self.assertEqual(record.candidate.gaps, json.loads(raw)["gaps"])
+        self.assertEqual(record.candidate.body, entry(1, X)["text"] + "\n\n" + blank)
+        text = blank + "甲" + blank
+        raw = reply(dict(entry(1, X), id=text, text=text), title=text, gaps="")
+        result = generate(T, lambda prompt: raw)
+        self.assertEqual((result.title, result.body), (text, text))
+        self.assertEqual(result.fragments[0].end, len(text.encode()))
+        self.assertEqual(assemble(T, reply(gaps=text)).gaps, text)
+
+    def test_recorded_reply_still_requires_digest_structure_and_source_binding(self):
+        raw = reply(entry(1, X, Y))
+        digest = sha256(raw.encode()).hexdigest()
+        record = replay(T, raw, expected_digest=digest)
+        self.assertFalse(record.missing_text)
+        self.assertEqual(record.candidate, assemble(T, raw))
+        for text in (raw + "\n", reply(entry(1, X, Y), title="\ufeff")):
+            with self.assertRaises(ValueError):
+                replay(T, text, expected_digest=digest)
+        for invalid in (reply(gaps=" "), reply(entry(1, X, X), title="\ufeff"),
+                        reply(entry(1, "unseen"), title="\ufeff"), '{"title":"a",' + raw[1:]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                replay(T, invalid, expected_digest=sha256(invalid.encode()).hexdigest())
+        with self.assertRaises(ValueError):
+            replay(replace(T, key="different"), raw, expected_digest=digest)
 
     def test_capacity(self):
         items = [entry(i, X) for i in range(16)]

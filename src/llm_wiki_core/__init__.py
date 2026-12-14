@@ -105,6 +105,18 @@ class Candidate:
     gaps: str
 
 
+@dataclass(frozen=True, slots=True)
+class Replay:
+    """A v1 record with its original bytes and current required-text check."""
+    candidate: Candidate
+    missing_text: bool
+
+
+def _blank(value: str) -> bool:
+    # Python's strip leaves U+FEFF. Ignore it only for the presence check.
+    return not value.replace("\ufeff", "").strip()
+
+
 def _unique(pairs):
     result = {}
     for key, value in pairs:
@@ -119,8 +131,8 @@ def _fields(value, names):
         raise ValueError("unexpected response shape")
 
 
-def assemble(task: Task, response: str) -> Candidate:
-    """Bind each occurrence to final body bytes. Title and gaps are separate fields."""
+def _assemble(task: Task, response: str) -> Replay:
+    """Apply the original v1 structural rules even to a recorded reply."""
     _text(response, MAX_BYTES)
     try:
         value = json.loads(response, object_pairs_hook=_unique)
@@ -133,6 +145,7 @@ def assemble(task: Task, response: str) -> Candidate:
     if (value["contract"] != RECIPE or type(claims) is not list
             or len(claims) > MAX_LINKS or (not claims and not gaps.strip())):
         raise ValueError("unsupported contract or missing evidence")
+    missing_text = _blank(value["title"]) or (not claims and _blank(gaps))
     used = set()
     sources = task.sources()
     digest = task.fingerprint
@@ -145,6 +158,7 @@ def assemble(task: Task, response: str) -> Candidate:
         label, text, ids = entry["id"], entry["text"], entry["sources"]
         _text(label, 128)
         _text(text, 32768)
+        missing_text = missing_text or _blank(label) or _blank(text)
         if label in used or type(ids) is not list or not ids:
             raise ValueError("duplicate claim or missing evidence")
         used.add(label)
@@ -158,7 +172,28 @@ def assemble(task: Task, response: str) -> Candidate:
         start = len(body)
         body.extend(text.encode())
         parts.append(Fragment(claim, start, len(body), tuple(ids)))
-    return Candidate(digest, raw_digest, task.base, value["title"], body.decode(), tuple(parts), gaps)
+    candidate = Candidate(digest, raw_digest, task.base, value["title"], body.decode(), tuple(parts), gaps)
+    return Replay(candidate, missing_text)
+
+
+def assemble(task: Task, response: str) -> Candidate:
+    """Bind a new reply to final body bytes. Title and gaps are separate fields."""
+    result = _assemble(task, response)
+    if result.missing_text:
+        raise ValueError("missing required reply text")
+    return result.candidate
+
+
+def replay(task: Task, response: str, *, expected_digest: str) -> Replay:
+    """Read a previously accepted reply against the caller's recorded SHA-256.
+
+    The caller must establish the original task/receipt pairing. Records with
+    missing_text are for historical inspection only.
+    """
+    result = _assemble(task, response)
+    if type(expected_digest) is not str or result.candidate.response_digest != expected_digest:
+        raise ValueError("recorded reply digest mismatch")
+    return result
 
 
 def generate(task: Task, model: Callable[[str], str]) -> Candidate:
