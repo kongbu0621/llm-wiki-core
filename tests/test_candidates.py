@@ -88,6 +88,24 @@ class Candidates(unittest.TestCase):
             self.assertEqual(candidate.response_digest, sha256(text.encode()).hexdigest())
             self.assertEqual(candidate.fragments[0].claim.definitions, (TERM,))
 
+    def test_v1_claim_identity_survives_replay(self):
+        # Frozen digest of fixture T from the 0.1.0a1 wheel.
+        task_digest = "6bc7c8bebc601ccc8f5751650b83de30ddf7d6a8d7304b76d4fce5c7d77c3448"
+        labels = (" 论:十🌱 ", "论:十🌱")
+        raw = reply(entry(labels[0], X), entry(labels[1], Y), gaps="")
+        escaped = json.dumps(json.loads(raw), ensure_ascii=True)
+        for text in (raw, escaped):
+            with self.subTest(escaped=text == escaped):
+                digest = sha256(text.encode()).hexdigest()
+                expected = tuple(Ref("wiki-claim", task_digest, digest + ":" + label)
+                                 for label in labels)
+                current = assemble(T, text)
+                saved = replay(T, text, expected_digest=digest)
+                self.assertFalse(saved.missing_text)
+                self.assertEqual(saved.candidate, current)
+                self.assertEqual(current.task_digest, task_digest)
+                self.assertEqual(tuple(part.claim.ref for part in current.fragments), expected)
+
     def test_replay_and_reverse_lookup(self):
         prompts = []
         def port(prompt):
