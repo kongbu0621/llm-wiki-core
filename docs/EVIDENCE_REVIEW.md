@@ -122,6 +122,60 @@ else:
 
 同一句话出现两次的候选中，第一处文字引 A，第二处引 B。查第一处要能找到“只在别处引用的 B”和“全稿未引的 C”。用整稿已引集合筛选会丢掉 B，用正文第一次匹配会把第二处也指向 A。给原回复增加一个空格，语义和解析结果未变，原始字节已变，按旧摘要重放必须失败。
 
+<a id="blank-range"></a>
+
+## 旧快照里有空行，哪些回复还能用
+
+设旧请求把文件开头的 U+FEFF 和 CRLF 独立编作第一个键。先用调用方保存的原始请求确认任务和顺序。下面直接构造这份快照，用固定回复模拟不同的引用选择。这里的摘要只用于演示回放，实际回放须取独立保留的摘要。
+
+```python
+import json
+from hashlib import sha256
+from knowledge_semantics import Evidence, Ref
+from llm_wiki_core import RECIPE, Task, assemble, generate, replay
+
+raw = "\ufeff\r\n五月开花。".encode()
+source = Ref("record", "May", "1")
+parts = tuple(Evidence.extract(source, raw, i, j) for i, j in ((0, 5), (5, len(raw))))
+snapshot = Task("old", "记录花期", parts)
+blank, line = snapshot.sources()
+
+def unexpected_call(prompt):
+    raise AssertionError("sent a new request with an empty excerpt")
+
+try:
+    generate(snapshot, unexpected_call)
+except ValueError as error:
+    assert str(error) == "missing task identifier, goal or excerpt text"
+else:
+    raise AssertionError("accepted an empty excerpt before generation")
+
+for keys in ([line], [blank], [blank, line], [line, blank]):
+    answer = json.dumps(dict(contract=RECIPE, title="花期", gaps="", claims=[
+        dict(id="item", text="五月开花。", sources=keys)
+    ]), ensure_ascii=False)
+    digest = sha256(answer.encode()).hexdigest()
+    prior = replay(snapshot, answer, expected_digest=digest)
+    assert prior.missing_text == (blank in keys)
+    fragment, = prior.candidate.fragments
+    assert fragment.sources == tuple(keys)
+    assert fragment.claim.evidence == tuple(snapshot.sources()[k] for k in keys)
+    if blank not in keys:
+        assert assemble(snapshot, answer) == prior.candidate
+        assert fragment.claim.evidence[0].start == 5
+        continue
+    try:
+        assemble(snapshot, answer)
+    except ValueError as error:
+        assert str(error) == "missing required text in task, reply or citation"
+    else:
+        raise AssertionError("accepted a citation without text")
+```
+
+发起新请求检查全部选段。核对旧请求收到的回复时，检查实际引用的键。只引第二段可以组装，混引时无论顺序如何都不能用有效段掩盖空行。历史回放保留两者及原顺序，缺字时仅供检查。不能删除第一段后将第二段重新编为第一段，也不能把通过文字检查解释成花期已经证实。详见[片段协议](FRAGMENTS_V1.md)。
+
+**复核范围。** 用 Python 3.12 中 `chr(i).isspace()` 为真的全部 29 个字符，分别放在 U+FEFF 前后，替换示例的五字节前缀，按实际长度重新切段。源码与隔离安装各核对 58 份快照。新请求均在调用前拒绝。每份按示例四种顺序与组合回放，232 份中仅引第二段的 58 份能组装，其余 174 份带缺字标记。给每份原回复末尾加一个空格后保留原摘要，232 次均拒绝回放。这个判据只检查空白和 U+FEFF，无法判断其余字符是否可读或有意义。
+
 <a id="gap-only"></a>
 
 ## 回复只有缺口，如何认定属于哪个任务
