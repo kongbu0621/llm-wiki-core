@@ -452,3 +452,59 @@ class Candidates(unittest.TestCase):
         self.assertFalse(swapped.matches_prompt(prompt))
         with self.assertRaisesRegex(ValueError, "^too many or unknown sources$"):
             replay(swapped, raw, expected_digest=digest)
+
+    def test_versioned_definitions_and_conditions_survive_replay(self):
+        old = Definition(Ref("rule", "bloom", "1"), "至少一朵开放", ("五月",))
+        new = Definition(Ref("rule", "bloom", "2"), "至少两朵开放", ("露地", "五月"))
+        data = "五月，露地样方内只有一朵花开放。".encode()
+        piece = Evidence.extract(Ref("plot", "east", "1"), data, 0, len(data))
+        task = Task("visit", "比较两版标准", (piece,), (new, old))
+        key = task.fingerprint + ":1"
+        raw = reply(dict(id="a", text="符合第一版。", sources=[key]),
+                    dict(id="b", text="未达到第二版。", sources=[key]), gaps="")
+        port = Mock(return_value=raw)
+        result = generate(task, port)
+        port.assert_called_once()
+        prompt, = port.call_args.args
+        self.assertTrue(task.matches_prompt(prompt))
+        sent = json.loads(prompt.split("\nDATA_JSON\n", 1)[1])
+        self.assertEqual(sent["definitions"], [
+            dict(ref=asdict(d.ref), meaning=d.meaning, conditions=list(d.conditions)) for d in (new, old)
+        ])
+        self.assertEqual(sent["evidence"], {key: asdict(piece)})
+        digest = sha256(raw.encode()).hexdigest()
+        saved = replay(task, raw, expected_digest=digest)
+        self.assertFalse(saved.missing_text)
+        self.assertEqual(saved.candidate, result)
+        self.assertEqual([p.claim.text for p in result.fragments], ["符合第一版。", "未达到第二版。"])
+        for part in result.fragments:
+            self.assertEqual(part.claim.definitions, (new, old))
+            self.assertEqual(part.sources, (key,))
+            self.assertEqual(part.claim.evidence, (piece,))
+            self.assertCountEqual(
+                [(edge.kind, edge.source) for edge in part.claim.links()],
+                [("depends", new.ref), ("depends", old.ref), ("cites", piece.source)],
+            )
+
+        # A partial record can retain the same version label but lose a condition.
+        partial = replace(new, conditions=("露地",))
+        edited = replace(new, meaning="至少三朵开放")
+        revised = replace(new, ref=replace(new.ref, version="3"))
+        for definitions in ((new,), (old, new), (partial, old), (edited, old), (revised, old)):
+            with self.subTest(definitions=definitions):
+                changed = replace(task, definitions=definitions)
+                self.assertFalse(changed.matches_prompt(prompt))
+                self.assertNotIn(key, changed.sources())
+                with self.assertRaisesRegex(ValueError, "^too many or unknown sources$"):
+                    replay(changed, raw, expected_digest=digest)
+        with self.assertRaisesRegex(ValueError, "^expected distinct versioned definitions$"):
+            replace(task, definitions=(new, partial))
+
+    def test_definition_limit_is_independent_of_excerpt_count(self):
+        definitions = tuple(replace(TERM, ref=replace(TERM.ref, version=str(n))) for n in range(17))
+        items = tuple(replace(EA, source=replace(A, key=str(n))) for n in range(16))
+        task = replace(T, evidence=items, definitions=definitions[:16])
+        sent = json.loads(task.prompt().split("\nDATA_JSON\n", 1)[1])
+        self.assertEqual((len(sent["definitions"]), len(sent["evidence"])), (16, 16))
+        with self.assertRaisesRegex(ValueError, "^expected distinct versioned definitions$"):
+            replace(task, definitions=definitions)
