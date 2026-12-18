@@ -6,11 +6,11 @@
 
 一份花期报告用到三条记录。A 说样地甲五月开花，B 只说五月采样，C 说同年同一对象五月未开花。同样的句子可能引错记录，也可能正确引用一份材料但遗漏相反的那份。
 
-以下例子只需本库及其已声明依赖。可按[安装与示例](../README.md#quickstart)设置路径。三次组装在内存中完成，不产生模型请求。
+以下例子只需本库及其已声明依赖。可按[安装与示例](../README.md#quickstart)设置路径。所有示例在内存中运行，不产生模型请求。
 
 ```python
 import json
-from llm_wiki_core import RECIPE, Task, assemble
+from llm_wiki_core import RECIPE, Task, assemble, replay
 from knowledge_semantics import Evidence, Ref
 
 def piece(name, line):
@@ -42,9 +42,36 @@ except ValueError as error:
     assert str(error) == "too many or unknown sources"
 else:
     raise AssertionError("accepted an evidence key from a different task")
+
+# 同一句话在不同位置出现，来源可能不同。
+raw = json.dumps(dict(contract=RECIPE, title="花期", gaps="", claims=[
+    dict(id="first", text=a.quote, sources=[ka]),
+    dict(id="second", text=a.quote, sources=[kb]),
+]), ensure_ascii=False)
+draft = assemble(task, raw)
+left, right = draft.fragments
+assert left.end <= right.start
+assert left.sources == (ka,) and right.sources == (kb,)
+body = draft.body.encode()
+for part in draft.fragments:
+    assert body[part.start:part.end] == a.quote.encode()
+assert set(task.sources()) - set(left.sources) == {kb, kc}
+assert set(task.sources()) - set(left.sources + right.sources) == {kc}
+
+# 此处模拟保留首答摘要。实际使用时由调用方取回原记录。
+digest = draft.response_digest
+assert replay(task, raw, expected_digest=digest).candidate == draft
+try:
+    replay(task, raw + " ", expected_digest=digest)
+except ValueError as error:
+    assert str(error) == "recorded reply digest mismatch"
+else:
+    raise AssertionError("replayed changed reply")
 ```
 
-两次成功组装只确认输入结构和证据键有效。B 没有证明五月开花。C 没有被第一份稿件引用，但仍在原任务内。第三次使用另一任务的键，即使两份任务中 A 的字节完全相同，也不能跨任务引用。
+前三次尝试中，两次成功组装只确认输入结构和证据键有效。B 没有证明五月开花。C 没有被第一份稿件引用，但仍在原任务内。第三次使用另一任务的键，即使两份任务中 A 的字节完全相同，也不能跨任务引用。
+
+最后一个候选的第一处文字引 A，第二处引 B。查第一处要能找到“只在别处引用的 B”和“全稿未引的 C”。用整稿已引集合筛选会丢掉 B，用正文第一次匹配会把第二处也指向 A。最后给原回复增加一个空格，语义和解析结果未变，原始字节已变，按旧摘要重放必须失败。
 
 ## 现有结果怎样解释
 
