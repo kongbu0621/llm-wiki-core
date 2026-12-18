@@ -565,3 +565,44 @@ class Candidates(unittest.TestCase):
                         assemble(T, large)
                     with self.assertRaisesRegex(ValueError, "^invalid or oversized UTF-8 text$"):
                         replay(T, large, expected_digest=sha256(large.encode()).hexdigest())
+
+    def test_overlapping_excerpts_keep_their_keys_and_ranges(self):
+        source = Ref("log", "south", "1")
+        data = "地点南坡。五月开花。六月未开花。七月未调查。".encode()
+        ranges = ((0, 30), (15, 48), (15, 30), (0, 66))
+        items = tuple(Evidence.extract(source, data, a, b) for a, b in ranges)
+        self.assertEqual(tuple(e.quote for e in items), (
+            "地点南坡。五月开花。", "五月开花。六月未开花。", "五月开花。", data.decode(),
+        ))
+        task = Task("season", "核对五月记录", items)
+        keys = tuple(f"{task.fingerprint}:{i}" for i in range(1, 5))
+        cited = (keys[1], keys[0])
+        raw = reply(dict(id="may", text="五月开花。", sources=cited), title="花期", gaps="")
+        port = Mock(return_value=raw)
+        draft = generate(task, port)
+        port.assert_called_once()
+        prompt, = port.call_args.args
+        sent = json.loads(prompt.split("\nDATA_JSON\n", 1)[1])["evidence"]
+        self.assertEqual(tuple(sent.items()), tuple(zip(keys, map(asdict, items), strict=True)))
+        self.assertEqual(task.sources(), dict(zip(keys, items, strict=True)))
+        saved = replay(task, raw, expected_digest=sha256(raw.encode()).hexdigest())
+        self.assertFalse(saved.missing_text)
+        self.assertEqual(saved.candidate, draft)
+
+        part, = draft.fragments
+        self.assertEqual(part.sources, cited)
+        self.assertEqual(part.claim.evidence, (items[1], items[0]))
+        link, = part.claim.links()
+        self.assertEqual((link.kind, link.source, link.target), ("cites", source, part.claim.ref))
+        covered = set()
+        for item in part.claim.evidence:
+            item.verify(source, data)
+            covered.update(range(item.start, item.end))
+        # Two unused keys. Only the last sentence lies outside both citations.
+        unused = [item for key, item in task.sources().items() if key not in part.sources]
+        self.assertEqual([set(range(e.start, e.end)) - covered for e in unused],
+                         [set(), set(range(48, 66))])
+        # Even an uncited excerpt must agree with overlapping bytes of the same original.
+        conflict = replace(items[2], quote="六月开花。")
+        with self.assertRaisesRegex(ValueError, "^conflicting excerpts$"):
+            replace(task, evidence=(items[0], items[1], conflict, items[3]))
