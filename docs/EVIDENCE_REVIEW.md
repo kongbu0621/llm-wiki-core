@@ -4,12 +4,13 @@
 
 ## 哪些材料给过，哪些真正被引用
 
-一份花期报告用到三条记录。A 说样地甲五月开花，B 只说五月采样，C 说同年同一对象五月未开花。同样的句子可能引错记录，也可能正确引用一份材料但遗漏相反的那份。
+一份花期报告用到三条记录。A 说样地甲五月开花，B 只说五月采样，C 说样地甲五月未开花。三段都未写年份。只有另有依据确认观测对象、年份和范围相同，才能认定 A 和 C 互相矛盾。同样的句子可能引错记录，也可能正确引用一份材料但遗漏相反的那份。
 
 以下例子只需本库及其已声明依赖。可按[安装与示例](../README.md#quickstart)设置路径。所有示例在内存中运行，不产生模型请求。
 
 ```python
 import json
+from hashlib import sha256
 from llm_wiki_core import RECIPE, Task, assemble, replay
 from knowledge_semantics import Evidence, Ref
 
@@ -67,11 +68,48 @@ except ValueError as error:
     assert str(error) == "recorded reply digest mismatch"
 else:
     raise AssertionError("replayed changed reply")
+
+# 调用方使用了更长的前文，片段内坐标不变，合成后的坐标会变。
+base, current = "前文", "前文🌱\r\n"
+def append_to(prefix):
+    return (prefix + "\n\n").encode() + body
+
+old_start = len(append_to(base)) - len(body)
+start = len((current + "\n\n").encode())
+final = append_to(current)
+assert (old_start, start) == (8, 14)
+assert final[old_start:old_start + len(body)] != body
+assert final[start:] == body
+for part in draft.fragments:
+    assert final[start + part.start:start + part.end] == part.claim.text.encode()
+assert left.sources != right.sources
+
+# 模拟历史记录，正文相同，但旧标题只有字节序标记。
+legacy = json.loads(raw)
+legacy["title"] = "\ufeff"
+recorded = json.dumps(legacy, ensure_ascii=False)
+recorded_sha = sha256(recorded.encode()).hexdigest()
+prior = replay(task, recorded, expected_digest=recorded_sha)
+assert prior.missing_text and prior.candidate.body == draft.body
+try:
+    assemble(task, recorded)
+except ValueError as error:
+    assert str(error) == "missing required text in task, reply or citation"
+else:
+    raise AssertionError("accepted historical missing text as a new reply")
 ```
 
 前三次尝试中，两次成功组装只确认输入结构和证据键有效。B 没有证明五月开花。C 没有被第一份稿件引用，但仍在原任务内。第三次使用另一任务的键，即使两份任务中 A 的字节完全相同，也不能跨任务引用。
 
-最后一个候选的第一处文字引 A，第二处引 B。查第一处要能找到“只在别处引用的 B”和“全稿未引的 C”。用整稿已引集合筛选会丢掉 B，用正文第一次匹配会把第二处也指向 A。最后给原回复增加一个空格，语义和解析结果未变，原始字节已变，按旧摘要重放必须失败。
+同一句话出现两次的候选中，第一处文字引 A，第二处引 B。查第一处要能找到“只在别处引用的 B”和“全稿未引的 C”。用整稿已引集合筛选会丢掉 B，用正文第一次匹配会把第二处也指向 A。给原回复增加一个空格，语义和解析结果未变，原始字节已变，按旧摘要重放必须失败。
+
+## 追加后怎样判断还是原来的片段
+
+`Fragment.start/end` 只适用于 `Candidate.body`。上例两个换行由调用方选定。追加到“前文”后，新增内容的起点是字节偏移 8（从 0 计）。前文末尾再加一个表情和 CRLF，起点变为 14。原件中的 `Evidence.start/end` 不跟着移动。标题、缺口与正文分开核对。
+
+调用方应先核实原任务、原回复、组装配方及实际采用的前文版本，再按最终拼接方式重算坐标。逐条对照新位置的文字、原件身份、版本、摘要、原件区间及引用次序。两份候选同文换引时，只比较正文会把 B 误当成 A。使用者改写了内容或更换了引用时，原候选可供比较，不能把原候选的来源直接标到改写内容上。`Candidate.base` 只标识任务所带的基础版本，不证明后来采用了哪一版前文。
+
+历史回复即使能重放，仍须检查 `Replay.missing_text`。例中标题缺字，保留旧结果供查阅，不能当作合格的新候选。示例在内存中计算摘要演示接口，正式核验应从独立记录取得预期摘要。
 
 ## 现有结果怎样解释
 
