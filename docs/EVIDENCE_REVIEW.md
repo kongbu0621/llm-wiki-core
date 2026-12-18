@@ -69,6 +69,20 @@ except ValueError as error:
 else:
     raise AssertionError("replayed changed reply")
 
+# 保持任务名和已引的 A、B 不动，只改未引的 C。
+for items in ((a, b), (a, b, piece("C", "样地甲六月开花。"))):
+    changed = Task(task.key, task.goal, items)
+    assert tuple(changed.sources().values())[:2] == (a, b)
+    assert changed.fingerprint != task.fingerprint
+    assert not changed.matches_prompt(task.prompt())
+    assert set(changed.sources()).isdisjoint(task.sources())
+    try:
+        replay(changed, raw, expected_digest=digest)
+    except ValueError as error:
+        assert str(error) == "too many or unknown sources"
+    else:
+        raise AssertionError("replayed original citations against changed inputs")
+
 # 两个不同的任务可以给出字节完全一致的缺口说明。
 empty = json.dumps(dict(contract=RECIPE, title="花期", claims=[],
                         gaps="无法确认年份。"), ensure_ascii=False)
@@ -219,6 +233,14 @@ for keys in ([line], [blank], [blank, line], [line, blank]):
 发起新请求检查全部选段。核对旧请求收到的回复时，检查实际引用的键。只引第二段可以组装，混引时无论顺序如何都不能用有效段掩盖空行。历史回放保留两者及原顺序，缺字时仅供检查。不能删除第一段后将第二段重新编为第一段，也不能把通过文字检查解释成花期已经证实。详见[片段协议](FRAGMENTS_V1.md)。
 
 **复核范围。** 用 Python 3.12 中 `chr(i).isspace()` 为真的全部 29 个字符，分别放在 U+FEFF 前后，替换示例的五字节前缀，按实际长度重新切段。源码与隔离安装各核对 58 份快照。新请求均在调用前拒绝。每份按示例四种顺序与组合回放，232 份中仅引第二段的 58 份能组装，其余 174 份带缺字标记。给每份原回复末尾加一个空格后保留原摘要，232 次均拒绝回放。这个判据只检查空白和 U+FEFF，无法判断其余字符是否可读或有意义。
+
+<a id="uncited-input"></a>
+
+## 未引的片段缺了，能用剩余片段重放吗
+
+第一个示例中，回复只引了 A 和 B。对照时保留任务名、要求、A 和 B 的内容及顺序，只去掉 C 或换掉 C 的文字。即使 A、B 还在第 1、2 位，所有证据键的任务前缀也都变了。原回复摘要仍然匹配，带原键的回复却无法在这两个快照上重放。第二个对照故意沿用旧标识模拟副本不一致。
+
+仅能核对 A、B 时，可以在允许的范围内查验手头引文，原始输入集合仍待核。不要把旧键按序号改成新键后称为原回复。完整快照重新可用时仍应核对原提示、原回复和调用记录。重放能还原当时的候选，当前能否展示或再次使用由调用方独立决定。
 
 <a id="gap-only"></a>
 
