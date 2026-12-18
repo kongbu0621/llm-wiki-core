@@ -1,13 +1,16 @@
 from contextlib import redirect_stdout
 from dataclasses import replace
+from hashlib import sha256
 from io import StringIO
+import json
 from pathlib import Path
 import re
 from runpy import run_path
 import unittest
+from unittest.mock import call, patch
 
 from knowledge_semantics import Ref, check_sources
-from llm_wiki_core import Task
+from llm_wiki_core import Task, assemble, generate, replay
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,18 +56,47 @@ class Distribution(unittest.TestCase):
     def test_quickstart(self):
         for name in ("examples/notes.py", "docs/FRAGMENTS_V1.md"):
             self.assertTrue((ROOT / name).is_file(), name)
-        with redirect_stdout(StringIO()) as output:
+        with (
+            redirect_stdout(StringIO()) as output,
+            patch("llm_wiki_core.generate", wraps=generate) as generated,
+            patch("llm_wiki_core.assemble", wraps=assemble) as assembled,
+        ):
             example = run_path(str(ROOT / "examples/notes.py"), run_name="__main__")
         self.assertEqual(output.getvalue().strip(), "Open in May. June unknown.")
         task = example["task"]
         piece, = task.evidence
         piece.verify(Ref("notes", "a", "1"), b"Open in May.")
         self.assertEqual((piece.start, piece.end, task.context), (0, 12, ""))
+        self.assertEqual(task, Task("sample", "Opening season?", (piece,)))
         expected = replace(task, context="A visitor expects the site to open in June.")
         self.assertEqual(example["updated"], expected)
         self.assertEqual(example["rejected"], ["context", *task.sources()])
         self.assertEqual(example["with_hint"].task_digest, example["updated"].fingerprint)
         self.assertNotEqual(example["with_hint"].task_digest, example["candidate"].task_digest)
+
+        port = example["recorded_reply"]
+        self.assertEqual(generated.call_args_list, [call(task, port), call(expected, port)])
+        exchanges = example["exchanges"]
+        self.assertEqual(len(exchanges), 2)
+        for (request, draft), (prompt, raw) in zip(
+                ((task, example["candidate"]), (expected, example["with_hint"])), exchanges, strict=True):
+            self.assertEqual(prompt, request.prompt())
+            self.assertEqual(json.loads(raw), dict(
+                contract="wiki-fragments-v1", title="Reading notes", gaps="June unknown.",
+                claims=[dict(id="a", text="Open in May.", sources=list(request.sources()))]))
+            digest = sha256(raw.encode()).hexdigest()
+            self.assertEqual(draft.response_digest, digest)
+            saved = replay(request, raw, expected_digest=digest)
+            self.assertFalse(saved.missing_text)
+            self.assertEqual(saved.candidate, draft)
+
+        # A different task or an extra bad citation can cause the very same rejection.
+        for key, attempt in zip(example["rejected"], assembled.call_args_list[-2:], strict=True):
+            target, raw = attempt.args
+            self.assertEqual(target, expected)
+            changed = json.loads(exchanges[1][1])
+            changed["claims"][0]["sources"] = [key]
+            self.assertEqual(json.loads(raw), changed)
 
     def test_review_examples(self):
         examples = list(review_examples())

@@ -4,12 +4,17 @@ from knowledge_semantics import Evidence, Ref
 from llm_wiki_core import Task, assemble, generate
 
 
+exchanges = []
+
+
 def recorded_reply(prompt):
     data = json.loads(prompt.split("\nDATA_JSON\n", 1)[1])
-    key = next(iter(data["evidence"]))
-    return json.dumps(dict(contract="wiki-fragments-v1", title="Reading notes",
-                           claims=[dict(id="a", text="Open in May.", sources=[key])],
-                           gaps="June unknown."))
+    key, = data["evidence"]
+    raw = json.dumps(dict(contract="wiki-fragments-v1", title="Reading notes",
+                          claims=[dict(id="a", text="Open in May.", sources=[key])],
+                          gaps="June unknown."))
+    exchanges.append((prompt, raw))
+    return raw
 
 
 source = b"Open in May."
@@ -21,13 +26,14 @@ candidate = generate(task, recorded_reply)
 # Compare two in-memory snapshots, without calling a provider.
 hint = "A visitor expects the site to open in June."
 updated = replace(task, context=hint)
-data = json.loads(updated.prompt().split("\nDATA_JSON\n", 1)[1])
+with_hint = generate(updated, recorded_reply)
+updated_prompt, updated_reply = exchanges[-1]
+data = json.loads(updated_prompt.split("\nDATA_JSON\n", 1)[1])
 key, = updated.sources()
 if data["context"] != hint or data["evidence"] != {key: asdict(task.evidence[0])}:
     raise AssertionError("context and evidence must stay separate")
 if updated.fingerprint == task.fingerprint:
     raise AssertionError("context must be part of the task snapshot")
-with_hint = generate(updated, recorded_reply)
 if (with_hint.body != candidate.body or with_hint.gaps != "June unknown."
         or with_hint.fragments[0].claim.evidence != task.evidence):
     raise AssertionError("the recorded reply left June unresolved")
@@ -35,7 +41,8 @@ if (with_hint.body != candidate.body or with_hint.gaps != "June unknown."
 # Neither the hint nor a citation key from the old prompt can be cited here.
 rejected = []
 for key in ("context", candidate.fragments[0].sources[0]):
-    reply = json.loads(recorded_reply(updated.prompt()))
+    # Change only the cited key in a fresh copy of the same reply.
+    reply = json.loads(updated_reply)
     reply["claims"][0]["sources"] = [key]
     try:
         assemble(updated, json.dumps(reply))

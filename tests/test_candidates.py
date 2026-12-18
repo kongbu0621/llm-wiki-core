@@ -2,6 +2,7 @@ from dataclasses import asdict, replace
 from hashlib import sha256
 import json
 import unittest
+from unittest.mock import Mock
 
 from knowledge_semantics import Definition, Evidence, Ref
 from llm_wiki_core import RECIPE, Task, assemble, generate, replay
@@ -343,3 +344,31 @@ class Candidates(unittest.TestCase):
                     self.assertEqual(part.claim.evidence, (fact,))
                 with self.assertRaisesRegex(ValueError, "^recorded reply digest mismatch$"):
                     replay(task, text + " ", expected_digest=saved)
+
+    def test_first_reply_bytes_and_failures_are_not_retried(self):
+        # Whitespace and JSON escapes belong to the recorded first reply.
+        raw = "\t" + json.dumps(json.loads(reply(entry(1, X))), ensure_ascii=True) + "\r\n"
+        port = Mock(return_value=raw)
+        draft = generate(T, port)
+        port.assert_called_once_with(T.prompt())
+        digest = sha256(raw.encode()).hexdigest()
+        self.assertEqual(draft.response_digest, digest)
+        self.assertEqual(draft, replay(T, raw, expected_digest=digest).candidate)
+
+        # A second call would hide the first failure behind a valid answer.
+        for bad in ("", raw.rstrip()[:-1], reply(entry(1, "unknown")), reply(gaps="\ufeff"), raw + " " * 65536):
+            with self.subTest(size=len(bad), prefix=bad[:12]):
+                port = Mock(side_effect=[bad, raw])
+                with self.assertRaises(ValueError) as direct:
+                    assemble(T, bad)
+                with self.assertRaises(type(direct.exception)) as received:
+                    generate(T, port)
+                port.assert_called_once_with(T.prompt())
+                self.assertEqual(str(received.exception), str(direct.exception))
+
+        failure = ValueError("no reply available")
+        port = Mock(side_effect=[failure, raw])
+        with self.assertRaises(ValueError) as raised:
+            generate(T, port)
+        port.assert_called_once_with(T.prompt())
+        self.assertIs(raised.exception, failure)
