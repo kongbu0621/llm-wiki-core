@@ -1,4 +1,5 @@
 from contextlib import redirect_stdout
+from dataclasses import replace
 from io import StringIO
 from pathlib import Path
 import re
@@ -6,6 +7,7 @@ from runpy import run_path
 import unittest
 
 from knowledge_semantics import Ref, check_sources
+from llm_wiki_core import Task
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,15 +16,37 @@ ROOT = Path(__file__).resolve().parents[1]
 def review_examples():
     """Run this guide's top-level examples separately, even under -O."""
     path = ROOT / "docs" / "EVIDENCE_REVIEW.md"
-    text = path.read_text(encoding="utf-8")
-    fences = re.compile(r"^ {0,3}<!--.*?(?:-->|\Z)|^(`{3,}|~{3,})([^\n]*)\n(.*?)^\1[ \t]*$",
-                        re.MULTILINE | re.DOTALL)
-    for match in fences.finditer(text):
-        if match[2] == "python":
-            line = text.count("\n", 0, match.start(3))
+    lines = path.read_text(encoding="utf-8").split("\n")
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        if line.lstrip().startswith("<!--"):
+            while "-->" not in lines[i - 1] and i < len(lines):
+                i += 1
+            continue
+        # The guide uses only standalone anchors as HTML. A raw block such
+        # as <pre> can turn the following fences into ordinary text.
+        if line.lstrip().startswith("<") and not re.fullmatch(r'<a id="[\w-]+"></a>', line):
+            raise AssertionError(f"Unexpected HTML block at {path}:{i}")
+        match = re.fullmatch(r"( {0,3})(`{3,}|~{3,})(.*)", line)
+        if not match:
+            continue
+        indent, fence, info = match.groups()
+        close = re.compile(r" {0,3}" + fence + fence[0] + r"*[ \t]*")
+        start = i
+        while i < len(lines) and not close.fullmatch(lines[i]):
+            i += 1
+        if i == len(lines):
+            raise AssertionError(f"Unclosed code fence at {path}:{start}")
+        if info.strip() == "python":
+            code = "\n".join(lines[start:i])
+            if indent:
+                code = re.sub(r"^ {0,%d}" % len(indent), "", code, flags=re.MULTILINE)
             namespace = {"__name__": "__main__"}
-            exec(compile("\n" * line + match[3], str(path), "exec", optimize=0), namespace)
+            exec(compile("\n" * start + code, str(path), "exec", optimize=0), namespace)
             yield namespace
+        i += 1
 
 
 class Distribution(unittest.TestCase):
@@ -32,12 +56,21 @@ class Distribution(unittest.TestCase):
         with redirect_stdout(StringIO()) as output:
             example = run_path(str(ROOT / "examples/notes.py"), run_name="__main__")
         self.assertEqual(output.getvalue().strip(), "Open in May. June unknown.")
+        task = example["task"]
+        piece, = task.evidence
+        piece.verify(Ref("notes", "a", "1"), b"Open in May.")
+        self.assertEqual((piece.start, piece.end, task.context), (0, 12, ""))
+        expected = replace(task, context="A visitor expects the site to open in June.")
+        self.assertEqual(example["updated"], expected)
+        self.assertEqual(example["rejected"], ["context", *task.sources()])
         self.assertEqual(example["with_hint"].task_digest, example["updated"].fingerprint)
         self.assertNotEqual(example["with_hint"].task_digest, example["candidate"].task_digest)
 
     def test_review_examples(self):
-        survey, reuse, old, update, appended = review_examples()
-        tasks = (survey["task"], reuse["task"], old["snapshot"], update["initial"],
+        examples = list(review_examples())
+        self.assertEqual(len(examples), 5, "Expected five independent Python examples")
+        survey, reuse, old, update, appended = examples
+        tasks = (survey["task"], survey["other"], reuse["task"], old["snapshot"], update["initial"],
                  update["alone"], update["both"], appended["task"])
         # Exclude deliberate corrupt-copy controls. Independently check the originals.
         items = tuple(item for task in tasks for item in task.evidence)
@@ -55,6 +88,22 @@ class Distribution(unittest.TestCase):
         self.assertEqual({item.source for item in items}, originals.keys())
         for item in items:
             item.verify(item.source, originals[item.source].encode())
+
+        # An original can be present elsewhere in the guide but absent from this request.
+        a, b, c = survey["task"].evidence
+        for key, item in zip("ABC", (a, b, c), strict=True):
+            ref = Ref("survey", key, "1")
+            self.assertEqual((item.source, item.start, item.end), (ref, 0, len(originals[ref].encode())))
+        self.assertEqual(survey["other"], replace(survey["task"], key="two", evidence=(a, b)))
+        self.assertEqual(update["initial"], Task("first", "核对同期花期。", (a, c)))
+        alone = Task("update", update["initial"].goal, (c,), base=Ref("report", "spring", "1"))
+        self.assertEqual(update["alone"], alone)
+        self.assertEqual(update["both"], replace(alone, evidence=(a, c)))
+
+        blank, line = old["snapshot"].sources()
+        self.assertEqual(old["flags"], {
+            (line,): False, (blank,): True, (blank, line): True, (line, blank): True,
+        })
         self.assertEqual([(e.source.key, e.start, e.end) for e in reuse["task"].evidence],
                          [("A", 0, 16), ("A", 16, 32), ("B", 0, 16), ("B", 16, 32)])
         self.assertNotIn(update["base"], appended["versions"])

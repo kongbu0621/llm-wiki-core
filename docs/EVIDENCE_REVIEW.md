@@ -34,6 +34,7 @@ task = Task("three", "核对花期并列出分歧。", (a, b, c))
 ka, kb, kc = task.sources()
 one, two = write(task, ka), write(task, kb)
 assert one.body == two.body
+assert one.body == a.quote
 assert one.fragments[0].claim.evidence == (a,)
 assert two.fragments[0].claim.evidence == (b,)
 cited = {key for part in one.fragments for key in part.sources}
@@ -74,7 +75,9 @@ else:
     raise AssertionError("replayed changed reply")
 
 # 保持任务名和已引的 A、B 不动，只改未引的 C。
-for items in ((a, b), (a, b, piece("C", "样地甲六月开花。"))):
+replacement = piece("C", "样地甲六月开花。")
+assert replacement.source == c.source and replacement.digest != c.digest
+for items in ((a, b), (a, b, replacement)):
     changed = Task(task.key, task.goal, items)
     assert tuple(changed.sources().values())[:2] == (a, b)
     assert changed.fingerprint != task.fingerprint
@@ -94,7 +97,9 @@ expected = sha256(empty.encode()).hexdigest()
 first = replay(task, empty, expected_digest=expected)
 second = replay(other, empty, expected_digest=expected)
 assert not first.missing_text and not second.missing_text
-assert first.candidate.body == "" and first.candidate.fragments == ()
+for result in (first, second):
+    assert result.candidate.gaps == "无法确认年份。"
+    assert result.candidate.body == "" and result.candidate.fragments == ()
 assert first.candidate.response_digest == second.candidate.response_digest
 assert first.candidate.task_digest != second.candidate.task_digest
 assert not other.matches_prompt(task.prompt())
@@ -114,6 +119,8 @@ def append_to(prefix):
 old_start = len(append_to(base)) - len(body)
 start = len((current + "\n\n").encode())
 final = append_to(current)
+assert append_to(base) == "前文\n\n".encode() + body
+assert final == "前文🌱\r\n\n\n".encode() + body
 assert (old_start, start) == (8, 14)
 assert final[old_start:old_start + len(body)] != body
 assert final[start:] == body
@@ -183,12 +190,18 @@ uses = [[(e.source.key, e.start, e.end) for e in part.claim.evidence]
         for part in assembled.fragments]
 assert uses == [[("A", 16, 32), ("A", 0, 16), ("B", 0, 16)], [("A", 0, 16)]]
 check([[a2, a1, a2], [a1]], "duplicate item")
-full, historical = check([[a2, a1]] * 8)
+sixteen = [[a2, a1] for _ in range(8)]
+full, historical = check(sixteen)
 assert full == historical and sum(len(p.sources) for p in full.fragments) == 16
-check([[a2, a1]] * 7 + [[a2, a1, b1]], "too many or unknown sources")
+seventeen = sixteen[:-1] + [sixteen[-1] + [b1]]
+assert sum(map(len, seventeen)) == 17
+known = task.sources()
+assert all(len(set(row)) == len(row) and set(row) <= known.keys() for row in seventeen)
+assert seventeen[-1][-1] == b1 and b1 not in {key for row in sixteen for key in row}
+check(seventeen, "too many or unknown sources")
 ```
 
-最后两例都只有八条结论，所有键均来自同一任务。第十七次使用即使换成此前从未使用的有效键也会超限。重放仍要检查结构，准确的回复摘要不能让无效引用通过。实际重放要取原记录中的摘要。只在计算未引范围时取键的集合，不用它计算引用次数或推断独立来源数。
+最后两例都有八条结论。先确认十六次引用可以通过，再只给最后一条增加一个此前未用的有效键 `b1`。未知键和超限会产生同一个错误，因此先核对键和次数，再判断拒绝原因。重放仍要检查结构，准确的回复摘要不能让无效引用通过。实际重放要取原记录中的摘要。只在计算未引范围时取键的集合，不用它计算引用次数或推断独立来源数。
 
 **反向复核。** 从四个键中有放回地选一至三个，按顺序得到 84 个列表。按有序对取两个列表（可相同），组成两条结论的引用传给上面的 `check`。仅当某个列表内部有重复才预期 `duplicate item`。源码和安装包各核对 7,056 对，组装与重放各接受 1,600 对、拒绝 5,456 对。这样能检出跨结论误去重和同一结论内只查相邻重复两种错误。
 
@@ -220,12 +233,14 @@ except ValueError as error:
 else:
     raise AssertionError("accepted an empty excerpt before generation")
 
+flags = {}
 for keys in ([line], [blank], [blank, line], [line, blank]):
     answer = json.dumps(dict(contract=RECIPE, title="花期", gaps="", claims=[
         dict(id="item", text="五月开花。", sources=keys)
     ]), ensure_ascii=False)
     digest = sha256(answer.encode()).hexdigest()
     prior = replay(snapshot, answer, expected_digest=digest)
+    flags[tuple(keys)] = prior.missing_text
     assert prior.missing_text == (blank in keys)
     fragment, = prior.candidate.fragments
     assert fragment.sources == tuple(keys)
@@ -305,8 +320,9 @@ alone = Task("update", initial.goal, (c,), base=base)
 both = Task("update", initial.goal, (a, c), base=base)
 left, right = cite(alone, c), cite(both, c)
 assert left.base == right.base == base
-for task, selected in ((alone, (c,)), (both, (a, c))):
+for task, selected in ((initial, (a, c)), (alone, (c,)), (both, (a, c))):
     data = json.loads(task.prompt().split("\nDATA_JSON\n", 1)[1])
+    assert data["context"] == "" and data["definitions"] == []
     assert tuple(data["evidence"]) == tuple(task.sources())
     assert list(data["evidence"].values()) == [asdict(e) for e in selected]
 assert left.body == right.body == c.quote
@@ -316,7 +332,9 @@ assert first.body == a.quote
 assert set(initial.sources()).isdisjoint(both.sources())
 ```
 
-上例假设时间和观测对象相同。`alone` 和 `both` 是两种备选输入，为对照只改变选段。实际发起两次调用应分别登记。首轮给了 C 却没引。后一次只给 C 和同时给 A、C，能生成同样的新增文字和引文。只有后一种输入包含 A 的说法。两种情况下，合成后的报告都要核对前后分歧。不能把后一次引了 C 算作首轮已处理 C，也不能从基础版本标识推断调用方还发送了哪些内容。实际使用须另核发出的请求。
+上例假设观测时间、对象和范围相同。三份输入都没有额外上下文或定义。实际核查要区分“没有把 A 选作证据”和“没有看到 A 的说法”。即使只选 C，若上下文里已经写了 A 的内容，仍可能影响生成，但不能凭上下文给 A 补上证据键。
+
+`alone` 和 `both` 是两种备选输入，为对照只改变选段。实际发起两次调用应分别登记。首轮给了 C 却没引。后一次只给 C 和同时给 A、C，能生成同样的新增文字和引文。只有后一种输入包含 A 的说法。两种情况下，合成后的报告都要核对前后分歧。不能把后一次引了 C 算作首轮已处理 C，也不能从基础版本标识推断调用方还发送了哪些内容。实际使用须另核发出的请求。
 
 <a id="placements"></a>
 

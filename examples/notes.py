@@ -33,6 +33,7 @@ if (with_hint.body != candidate.body or with_hint.gaps != "June unknown."
     raise AssertionError("the recorded reply left June unresolved")
 
 # Neither the hint nor a citation key from the old prompt can be cited here.
+rejected = []
 for key in ("context", candidate.fragments[0].sources[0]):
     reply = json.loads(recorded_reply(updated.prompt()))
     reply["claims"][0]["sources"] = [key]
@@ -41,6 +42,7 @@ for key in ("context", candidate.fragments[0].sources[0]):
     except ValueError as error:
         if str(error) != "too many or unknown sources":
             raise
+        rejected.extend(reply["claims"][0]["sources"])
     else:
         raise AssertionError("accepted a key outside the supplied evidence")
 
