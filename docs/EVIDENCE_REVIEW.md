@@ -260,6 +260,48 @@ for keys in ([line], [blank], [blank, line], [line, blank]):
 
 历史回复即使能重放，仍须检查 `Replay.missing_text`。例中标题缺字，保留旧结果供查阅，不能当作合格的新候选。示例在内存中计算摘要演示接口，正式核验应从独立记录取得预期摘要。
 
+<a id="successive"></a>
+
+## 后一次整理看过哪些前文依据
+
+一份花期报告先引用 A，后来追加一段引用 C。两个片段各自都能核对到原句。要判断两次整理各自有没有看到另一种说法，需要保留每次任务的输入。只有基础版本标识时，无从读出前文内容。
+
+```python
+import json
+from llm_wiki_core import RECIPE, Task, assemble
+from knowledge_semantics import Evidence, Ref
+
+def piece(key, text):
+    data = text.encode()
+    return Evidence.extract(Ref("record", key, "1"), data, 0, len(data))
+
+a = piece("A", "样地甲五月开花。")
+c = piece("C", "样地甲五月未开花。")
+
+def cite(task, item):
+    key, = [k for k, e in task.sources().items() if e == item]
+    raw = json.dumps(dict(contract=RECIPE, title="花期", gaps="", claims=[
+        dict(id="flower", text=item.quote, sources=[key])
+    ]), ensure_ascii=False)
+    return assemble(task, raw)
+
+initial = Task("first", "核对同期花期。", (a, c))
+base = Ref("report", "spring", "1")
+first = cite(initial, a)
+alone = Task("update", initial.goal, (c,), base=base)
+both = Task("update", initial.goal, (a, c), base=base)
+left, right = cite(alone, c), cite(both, c)
+assert left.base == right.base == base
+assert a.quote not in alone.prompt() and a.quote in both.prompt()
+assert left.body == right.body == c.quote
+assert left.fragments[0].claim.evidence == right.fragments[0].claim.evidence == (c,)
+assert left.fragments[0].claim.ref != right.fragments[0].claim.ref
+assert first.body == a.quote
+assert set(initial.sources()).isdisjoint(both.sources())
+```
+
+上例假设时间和观测对象相同。`alone` 和 `both` 是两种备选输入，各自独立构造。首轮给了 C 却没引。后一次只给 C 和同时给 A、C，能生成同样的新增文字和引文。只有后一种输入包含 A 的说法。两种情况下，合成后的报告都要核对前后分歧。不能把后一次引了 C 算作首轮已处理 C，也不能从基础版本标识推断调用方还发送了哪些内容。实际使用须另核发出的请求。
+
 <a id="placements"></a>
 
 ## 重放同一份候选，会多出一段吗
