@@ -508,3 +508,60 @@ class Candidates(unittest.TestCase):
         self.assertEqual((len(sent["definitions"]), len(sent["evidence"])), (16, 16))
         with self.assertRaisesRegex(ValueError, "^expected distinct versioned definitions$"):
             replace(task, definitions=definitions)
+
+    def test_header_and_gaps_bound_to_reply(self):
+        title = " 六月记录🌿 "
+        gaps = "\ufeff日期待核。\r\n未提供六月原件。 "
+        for claims in ((), (entry(1, X), entry(2, Y))):
+            with self.subTest(claims=len(claims)):
+                raw = reply(*claims, title=title, gaps=gaps)
+                digest = sha256(raw.encode()).hexdigest()
+                saved = replay(T, raw, expected_digest=digest)
+                self.assertFalse(saved.missing_text)
+                draft = assemble(T, raw)
+                self.assertEqual(saved.candidate, draft)
+                self.assertEqual((draft.title, draft.gaps), (title, gaps))
+                self.assertEqual((draft.task_digest, draft.response_digest, draft.base),
+                                 (T.fingerprint, digest, BASE))
+                self.assertEqual(draft.body, "\n\n".join(c["text"] for c in claims))
+                self.assertEqual([part.sources for part in draft.fragments],
+                                 [tuple(c["sources"]) for c in claims])
+                for changed in (reply(*claims, title=title.strip(), gaps=gaps),
+                                reply(*claims, title=title, gaps=gaps.replace("\r\n", "\n"))):
+                    updated = assemble(T, changed)
+                    self.assertEqual(updated.body, draft.body)
+                    self.assertEqual(updated.response_digest, sha256(changed.encode()).hexdigest())
+                    for before, after in zip(draft.fragments, updated.fragments, strict=True):
+                        self.assertEqual((before.start, before.end, before.sources),
+                                         (after.start, after.end, after.sources))
+                        self.assertNotEqual(before.claim.ref, after.claim.ref)
+                    with self.assertRaisesRegex(ValueError, "^recorded reply digest mismatch$"):
+                        replay(T, changed, expected_digest=digest)
+
+        # The title is always required. Gaps require text only without claims.
+        blank = "\ufeff\r\n"
+        raw = reply(title=blank, gaps=gaps)
+        with self.assertRaisesRegex(ValueError, "^missing required text in task, reply or citation$"):
+            assemble(T, raw)
+        old = replay(T, raw, expected_digest=sha256(raw.encode()).hexdigest())
+        self.assertTrue(old.missing_text)
+        self.assertEqual((old.candidate.title, old.candidate.gaps), (blank, gaps))
+        self.assertEqual(assemble(T, reply(entry(1, X), gaps=blank)).gaps, blank)
+
+    def test_title_and_gaps_at_byte_limits(self):
+        fields = dict(title="🌿" * 128, gaps="🌿" * 1024)
+        self.assertEqual([len(fields[k].encode()) for k in ("title", "gaps")], [512, 4096])
+        for claims in ((), (entry(1, X),)):
+            raw = reply(*claims, **fields)
+            draft = assemble(T, raw)
+            self.assertEqual((draft.title, draft.gaps), (fields["title"], fields["gaps"]))
+            self.assertEqual(replay(T, raw, expected_digest=sha256(raw.encode()).hexdigest()).candidate,
+                             draft)
+            for field, value in fields.items():
+                with self.subTest(field=field, claims=len(claims)):
+                    large = reply(*claims, **{**fields, field: value + "x"})
+                    self.assertLess(len(large.encode()), 65536)
+                    with self.assertRaisesRegex(ValueError, "^invalid or oversized UTF-8 text$"):
+                        assemble(T, large)
+                    with self.assertRaisesRegex(ValueError, "^invalid or oversized UTF-8 text$"):
+                        replay(T, large, expected_digest=sha256(large.encode()).hexdigest())
