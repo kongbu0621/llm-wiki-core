@@ -1,6 +1,6 @@
 # 从材料片段到候选稿
 
-[独立示例](../examples/notes.py) · [公开接口](../src/llm_wiki_core/__init__.py) · [回归用例](../tests/test_candidates.py)
+[独立示例](../examples/notes.py) · [公开接口](../src/llm_wiki_core/__init__.py) · [回归用例](../tests/test_candidates.py) · [从候选稿反查原始证据（设计稿）](EVIDENCE_REVIEW.md)
 
 1. 调用方按可见范围核对原件，分配唯一调用标识。使用 `Task(key, goal, evidence, definitions, base, context)` 固定目标、有序证据、含条件的定义版本、可选的基础修订与上下文。标识、目标、上下文分别最多 256、4096、32768 个 UTF-8 字节。任务接受 1 至 16 条片段，每条至多 8192 字节，最多 16 个不同的定义版本。请先对每条证据用独立取得的原件调用 `verify`。任务构造时核对各片段的一致性，无法替调用方读取原件。
 2. `task.prompt()` 生成至多 65536 字节的 UTF-8 提示，计入字段名、说明与 JSON 转义。证据键由配方和任务快照的 SHA-256 加顺序号构成。调用方保存实际请求和实际回复，负责协议封装后的总量、调用状态和重试。换任务或输入会改变键。
