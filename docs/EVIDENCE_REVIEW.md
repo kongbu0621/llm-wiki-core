@@ -238,6 +238,49 @@ for keys in ([line], [blank], [blank, line], [line, blank]):
 
 历史回复即使能重放，仍须检查 `Replay.missing_text`。例中标题缺字，保留旧结果供查阅，不能当作合格的新候选。示例在内存中计算摘要演示接口，正式核验应从独立记录取得预期摘要。
 
+<a id="placements"></a>
+
+## 重放同一份候选，会多出一段吗
+
+`replay` 根据任务和回复还原候选。最终文本由调用方决定。下面用同一候选做两次拼接，前文里故意放了相同的句子。每次实际拼接都多出一个位置。重新读取候选或打开预览都不能证明已经采用。
+
+```python
+from hashlib import sha256
+import json
+from knowledge_semantics import Evidence, Ref
+from llm_wiki_core import RECIPE, Task, assemble, replay
+
+line = "五月开花。".encode()
+source = Evidence.extract(Ref("record", "A", "1"), line, 0, len(line))
+task = Task("spring", "记录花期。", (source,), base=Ref("report", "spring", "1"))
+key, = task.sources()
+raw = json.dumps(dict(contract=RECIPE, title="花期", gaps="",
+                      claims=[dict(id="month", text=source.quote, sources=[key])]))
+original = assemble(task, raw)
+# 演示用。实际核对时从独立保存的原记录取摘要。
+recorded = replay(task, raw, expected_digest=sha256(raw.encode()).hexdigest())
+assert not recorded.missing_text and recorded.candidate == original
+part, = original.fragments
+assert (part.start, part.end) == (0, 15)
+
+def append(prefix, candidate):
+    before = prefix + b"\n\n"
+    fragment, = candidate.fragments
+    return before + candidate.body.encode(), (len(before) + fragment.start, len(before) + fragment.end)
+
+second, one = append(line, original)
+third, two = append(second, recorded.candidate)
+assert (one, two) == ((17, 32), (34, 49))
+assert third.find(line) == 0 and third.count(line) == 3
+assert third[slice(*one)] == third[slice(*two)] == line
+assert recorded.candidate.base == task.base
+assert part.sources == (key,) and part.claim.evidence == (source,)
+assert (source.start, source.end) == (0, 15)
+```
+
+同一个候选片段可对应多个最终位置。若只按任务、回复和主张标识保存最后一个位置，会丢掉第一次拼接。若按同文查找，又会误认最初的前文。调用方应分别保留目标版本、实际前文版本、每次拼接的范围和有序引文。比较过候选但没有加入正文时，不给原有句子补上这份候选的出处。
+
+
 ## 现有结果怎样解释
 
 1. 用准确的任务、实际提示词、原始回复及其独立保存的摘要核对原结果。`Task.matches_prompt` 兼容已记录的历史顺序，`replay` 按原摘要还原候选。旧记录缺少必要文字时保留缺口。不能按当前规则重写历史输入。
