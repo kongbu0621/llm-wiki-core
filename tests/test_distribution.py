@@ -140,6 +140,13 @@ class Distribution(unittest.TestCase):
                          [("A", 0, 16), ("A", 16, 32), ("B", 0, 16), ("B", 16, 32)])
         self.assertNotIn(update["base"], appended["versions"])
         v1, v2, v3 = (Ref("report", "monthly", str(i)) for i in range(1, 4))
+        # Check the stored versions, including the original prefix and any trailing bytes.
+        original = originals[Ref("note", "A", "1")].encode()
+        self.assertEqual(appended["versions"], {
+            v1: original,
+            v2: b"\n\n".join([original] * 2),
+            v3: b"\n\n".join([original] * 3),
+        })
         keys = appended["original"].fragments[0].sources
         self.assertEqual(appended["placements"], {
             v2: (v1, (17, 32), keys),

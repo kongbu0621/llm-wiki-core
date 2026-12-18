@@ -372,3 +372,44 @@ class Candidates(unittest.TestCase):
             generate(T, port)
         port.assert_called_once_with(T.prompt())
         self.assertIs(raised.exception, failure)
+
+    def test_same_body_with_different_claim_boundaries(self):
+        # Each double LF can belong to a claim or separate two claims.
+        body = "甲\n\n乙🌱\n\n甲".encode()
+        pieces = (Evidence.extract(A, body, 0, 3), Evidence.extract(A, body, 5, 12),
+                  Evidence.extract(B, body, 14, 17))
+        task = Task("lines", "按顺序摘录", pieces)
+        keys = tuple(f"{task.fingerprint}:{n}" for n in (1, 2, 3))
+        layouts = (
+            ((0, 17, (0, 1, 2)),),
+            ((0, 3, (0,)), (5, 17, (1, 2))),
+            ((0, 12, (0, 1)), (14, 17, (2,))),
+            ((0, 3, (0,)), (5, 12, (1,)), (14, 17, (2,))),
+        )
+        replies = {}
+        for layout in layouts:
+            with self.subTest(layout=layout):
+                rows = [dict(id=f"part:{i}", text=body[start:end].decode(),
+                             sources=[keys[k] for k in indices])
+                        for i, (start, end, indices) in enumerate(layout)]
+                raw = reply(*rows, gaps="")
+                digest = sha256(raw.encode()).hexdigest()
+                replies[digest] = raw
+                draft = assemble(task, raw)
+                self.assertEqual(draft.body.encode(), body)
+                self.assertEqual(draft.response_digest, digest)
+                saved = replay(task, raw, expected_digest=digest)
+                self.assertFalse(saved.missing_text)
+                self.assertEqual(saved.candidate, draft)
+                for part, row, (start, end, indices) in zip(draft.fragments, rows, layout, strict=True):
+                    self.assertEqual((part.start, part.end), (start, end))
+                    self.assertEqual(part.claim.text.encode(), body[start:end])
+                    expected = Ref("wiki-claim", task.fingerprint, digest + ":" + row["id"])
+                    self.assertEqual(part.claim.ref, expected)
+                    self.assertEqual(part.sources, tuple(row["sources"]))
+                    self.assertEqual(part.claim.evidence, tuple(pieces[k] for k in indices))
+        self.assertEqual(len(replies), len(layouts))
+        for digest, raw in replies.items():
+            for other in replies.keys() - {digest}:
+                with self.assertRaisesRegex(ValueError, "^recorded reply digest mismatch$"):
+                    replay(task, raw, expected_digest=other)
