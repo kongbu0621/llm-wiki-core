@@ -1,4 +1,4 @@
-from dataclasses import replace
+from dataclasses import asdict, replace
 from hashlib import sha256
 import json
 import unittest
@@ -284,3 +284,62 @@ class Candidates(unittest.TestCase):
         with self.assertRaises(TimeoutError):
             generate(T, fail)
         self.assertEqual(calls, [T.prompt()])
+
+    def test_recorded_blank_excerpt_with_both_v1_orders(self):
+        raw = "\ufeff\r\n五月开花。".encode()
+        ref = Ref("record", "May", "1")
+        blank, fact = (Evidence.extract(ref, raw, i, j) for i, j in ((0, 5), (5, len(raw))))
+        sample = "六月采样。".encode()
+        rest = tuple(Evidence.extract(Ref("sample", str(i), "1"), sample, 0, len(sample))
+                     for i in range(8))
+        task = Task("old", "记录花期", (blank, fact, *rest), base=Ref("report", "season", "1"))
+        with self.assertRaises(ValueError):
+            task.prompt()
+
+        # Reconstruct only this fixture. Check exact bytes captured from the old
+        # wheels before testing matches_prompt, which must not issue a fresh prompt.
+        head, marker, _ = T.prompt().partition("\nDATA_JSON\n")
+        packet = asdict(task, dict_factory=lambda pairs: dict(sorted(pairs)))
+        packet["evidence"] = dict(zip(task.sources(), packet["evidence"], strict=True))
+        for legacy, recorded in (
+            (True, "1948221086350da4a39b160d5adeaa6f2506f21c0348e1cf251d187931409a2b"),  # a1
+            (False, "02eec38cb0a674ee1a0c62de203e808bd80133f671110ec046167e4996a4e602"),  # a2/a3
+        ):
+            with self.subTest(legacy=legacy):
+                wire = head + marker + json.dumps(packet, sort_keys=legacy, ensure_ascii=False,
+                                                  separators=(",", ":"))
+                self.assertEqual(sha256(wire.encode()).hexdigest(), recorded)
+                self.assertTrue(task.matches_prompt(wire))
+                self.assertFalse(task.matches_prompt(wire + " "))
+                self.assertFalse(task.matches_prompt(wire.replace("\n", "\r\n")))
+                self.assertFalse(replace(task, base=None).matches_prompt(wire))
+
+        # A third order is not a recorded v1 encoding even with the same JSON values.
+        packet["evidence"] = dict(reversed(packet["evidence"].items()))
+        reversed_wire = head + marker + json.dumps(packet, ensure_ascii=False, separators=(",", ":"))
+        self.assertFalse(task.matches_prompt(reversed_wire))
+
+        # Independently saved digests for a gap and a valid second-excerpt citation.
+        gap = '{"contract": "wiki-fragments-v1", "title": "花期", "claims": [], "gaps": "无法确认年份。"}'
+        cited = json.dumps(dict(contract=RECIPE, title="花期", gaps="", claims=[
+            dict(id="item", text=fact.quote, sources=[task.fingerprint + ":2"])
+        ]), ensure_ascii=False)
+        for text, saved in (
+            (gap, "a817bc737be133735e222c39cdd2de1a61d6d38b0cf5f94990aa4c36f43018e3"),
+            (cited, "8d20aa34d642f1f52366fb034d1f296538329953375be0e8293fdf90d26339a0"),
+        ):
+            with self.subTest(digest=saved):
+                self.assertEqual(sha256(text.encode()).hexdigest(), saved)
+                result = replay(task, text, expected_digest=saved)
+                self.assertFalse(result.missing_text)
+                self.assertEqual(result.candidate, assemble(task, text))
+                self.assertEqual(result.candidate.task_digest, task.fingerprint)
+                self.assertEqual(result.candidate.base, task.base)
+                self.assertEqual(result.candidate.response_digest, saved)
+                if text == gap:
+                    self.assertEqual(result.candidate.fragments, ())
+                else:
+                    part, = result.candidate.fragments
+                    self.assertEqual(part.claim.evidence, (fact,))
+                with self.assertRaisesRegex(ValueError, "^recorded reply digest mismatch$"):
+                    replay(task, text + " ", expected_digest=saved)

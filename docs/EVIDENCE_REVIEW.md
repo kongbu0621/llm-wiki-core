@@ -97,7 +97,9 @@ expected = sha256(empty.encode()).hexdigest()
 first = replay(task, empty, expected_digest=expected)
 second = replay(other, empty, expected_digest=expected)
 assert not first.missing_text and not second.missing_text
-for result in (first, second):
+for result, source_task in ((first, task), (second, other)):
+    assert result.candidate.task_digest == source_task.fingerprint
+    assert result.candidate.response_digest == expected
     assert result.candidate.gaps == "无法确认年份。"
     assert result.candidate.body == "" and result.candidate.fragments == ()
 assert first.candidate.response_digest == second.candidate.response_digest
@@ -209,7 +211,9 @@ check(seventeen, "too many or unknown sources")
 
 ## 旧快照里有空行，哪些回复还能用
 
-设旧请求把文件开头的 U+FEFF 和 CRLF 独立编作第一个键。先用调用方保存的原始请求确认任务和顺序。下面直接构造这份快照，用固定回复模拟不同的引用选择。这里的摘要只用于演示回放，实际回放须取独立保留的摘要。
+设旧请求把文件开头的 U+FEFF 和 CRLF 独立编作第一个键。调用方先用 `snapshot.matches_prompt(原始提示)` 核对同一调用记录中的提示原文。新版 `snapshot.prompt()` 会拒绝这个空段，不能拿它重新生成旧提示。保留原始提示中的键序、换行和转义，任何字节变化都要重新核查。[历史兼容测试](../tests/test_candidates.py)用旧版留下的摘要固定十段请求的两种有效顺序。
+
+下面直接构造两段快照，用固定回复模拟不同的引用选择。这里的摘要只用于演示回放，实际回放须取独立保留的摘要。
 
 ```python
 import json
@@ -222,6 +226,9 @@ source = Ref("record", "May", "1")
 parts = tuple(Evidence.extract(source, raw, i, j) for i, j in ((0, 5), (5, len(raw))))
 snapshot = Task("old", "记录花期", parts)
 blank, line = snapshot.sources()
+assert [(e.start, e.end, e.quote) for e in snapshot.evidence] == [
+    (0, 5, "\ufeff\r\n"), (5, len(raw), "五月开花。")
+]
 
 def unexpected_call(prompt):
     raise AssertionError("sent a new request with an empty excerpt")
@@ -329,6 +336,11 @@ assert left.body == right.body == c.quote
 assert left.fragments[0].claim.evidence == right.fragments[0].claim.evidence == (c,)
 assert left.fragments[0].claim.ref != right.fragments[0].claim.ref
 assert first.body == a.quote
+for request, result, cited in ((initial, first, a), (alone, left, c), (both, right, c)):
+    assert result.task_digest == request.fingerprint and result.base == request.base
+    fragment, = result.fragments
+    assert tuple(request.sources()[k] for k in fragment.sources) == (cited,)
+    assert fragment.claim.evidence == (cited,)
 assert set(initial.sources()).isdisjoint(both.sources())
 ```
 
