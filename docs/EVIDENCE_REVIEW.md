@@ -69,6 +69,25 @@ except ValueError as error:
 else:
     raise AssertionError("replayed changed reply")
 
+# 两个不同的任务可以给出字节完全一致的缺口说明。
+empty = json.dumps(dict(contract=RECIPE, title="花期", claims=[],
+                        gaps="无法确认年份。"), ensure_ascii=False)
+expected = sha256(empty.encode()).hexdigest()
+first = replay(task, empty, expected_digest=expected)
+second = replay(other, empty, expected_digest=expected)
+assert not first.missing_text and not second.missing_text
+assert first.candidate.body == "" and first.candidate.fragments == ()
+assert first.candidate.response_digest == second.candidate.response_digest
+assert first.candidate.task_digest != second.candidate.task_digest
+assert not other.matches_prompt(task.prompt())
+# 反向对照，前面的 raw 含有绑定原任务的证据键。
+try:
+    replay(other, raw, expected_digest=digest)
+except ValueError as error:
+    assert str(error) == "too many or unknown sources"
+else:
+    raise AssertionError("accepted a cited reply from another task")
+
 # 调用方使用了更长的前文，片段内坐标不变，合成后的坐标会变。
 base, current = "前文", "前文🌱\r\n"
 def append_to(prefix):
@@ -103,6 +122,16 @@ else:
 
 同一句话出现两次的候选中，第一处文字引 A，第二处引 B。查第一处要能找到“只在别处引用的 B”和“全稿未引的 C”。用整稿已引集合筛选会丢掉 B，用正文第一次匹配会把第二处也指向 A。给原回复增加一个空格，语义和解析结果未变，原始字节已变，按旧摘要重放必须失败。
 
+<a id="gap-only"></a>
+
+## 回复只有缺口，如何认定属于哪个任务
+
+例中两个任务分别给了 A、B、C 和 A、B。相同的“无法确认年份”可在两边按同一回复摘要重放。回复没有主张和证据键，不能用键推回原选段。`replay` 依据传入的任务构造候选，候选携带的任务摘要仍须和独立保存的原请求核对。即使某份回复带有证据键，相同任务快照的多次调用也须用原调用记录区分。
+
+1. 调用方先从同一次调用记录核对任务身份、快照摘要、实际提示与回复摘要。原始提示的字节和顺序分别保留。`matches_prompt` 可以核对兼容格式，不能证明实际发出了哪一份。
+2. 只有缺口而且文字有效时，展示缺口，正文和片段均为空。没有可定位的主张。`missing_text=False` 只说明通过了必要文字检查。缺口是否合理、任务是否完成仍取决于独立依据。
+3. 不把输入片段自动列为引用，不合成空主张或零长区间。需要解释为何未回答时，按原任务核查获准的输入。不能证明调用配对时，保留可核实的内容和未知范围。
+
 ## 追加后怎样判断还是原来的片段
 
 `Fragment.start/end` 只适用于 `Candidate.body`。上例两个换行由调用方选定。追加到“前文”后，新增内容的起点是字节偏移 8（从 0 计）。前文末尾再加一个表情和 CRLF，起点变为 14。原件中的 `Evidence.start/end` 不跟着移动。标题、缺口与正文分开核对。
@@ -130,6 +159,8 @@ else:
 | 联合支持 | 明示所需的多份依据、连接前提和计算规则 | 缺少一项必要前提时不得标记整句有据 |
 | 任务覆盖 | 按独立要求列出已答、漏答和明确保留未知的内容 | 每个已写句子都带引用，仍可能漏答另一对象 |
 | 检查进度 | 记录应查、已查、未查及失败项，保留判断方法与版本 | 少项、额外标识、重复标识或中断不得静默填补为中性 |
+
+现有 v1 提示要求所引依据支持整条主张。多个键能组装通过，只说明满足结构约束。例如一份观测缺年份，另一份表只登记批次，不能因为两个键都有效就断定观测属于该年。若另有可靠的记录对应关系，可在独立比较中写明联合依据和连接条件。不要把组合判断记成每条引文都充分支持，也不要用后加的依据改变对原回复的评价。
 
 候选中的 `gaps` 是生成方给出的说明，空字符串不证明没有遗漏。报告冲突可以满足任务要求，事实本身仍可能无法确定。收到不完整结果时保留首答和错误原因，不自行补发、改写或挑选较优答复。调用方负责外部权限、调用策略、最终采纳与持久化。
 
