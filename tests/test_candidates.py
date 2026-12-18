@@ -413,3 +413,42 @@ class Candidates(unittest.TestCase):
             for other in replies.keys() - {digest}:
                 with self.assertRaisesRegex(ValueError, "^recorded reply digest mismatch$"):
                     replay(task, raw, expected_digest=other)
+
+    def test_unchanged_excerpt_across_source_revisions(self):
+        # Same document, same byte range. Only the year outside the quote changes.
+        # The last two revisions even have identical full bytes.
+        v1, v2, v3 = (Ref("calendar", "plot", str(n)) for n in range(1, 4))
+        later = "2025\n五月开花。".encode()
+        originals = {v1: "2024\n五月开花。".encode(), v2: later, v3: later}
+        selected = (v3, v1, v2)
+        pieces = tuple(Evidence.extract(ref, originals[ref], 5, 20) for ref in selected)
+        task = Task("years", "核对花期", pieces)
+        keys = tuple(f"{task.fingerprint}:{i}" for i in (1, 2, 3))
+        cited = (keys[2], keys[0], keys[1])
+        raw = reply(dict(id="b", text="五月开花。", sources=cited), gaps="")
+        digest = sha256(raw.encode()).hexdigest()
+        port = Mock(return_value=raw)
+        result = generate(task, port)
+        port.assert_called_once()
+        prompt, = port.call_args.args
+        sent = json.loads(prompt.split("\nDATA_JSON\n", 1)[1])["evidence"]
+        self.assertEqual(tuple(sent), keys)
+        for key, ref in zip(keys, selected, strict=True):
+            self.assertEqual(sent[key], dict(source=asdict(ref), start=5, end=20,
+                                             digest=sha256(originals[ref]).hexdigest(), quote="五月开花。"))
+
+        saved = replay(task, raw, expected_digest=digest)
+        self.assertEqual(result.response_digest, digest)
+        self.assertFalse(saved.missing_text)
+        self.assertEqual(saved.candidate, result)
+        fragment, = result.fragments
+        self.assertEqual(fragment.sources, cited)
+        for item, ref in zip(fragment.claim.evidence, (v2, v3, v1), strict=True):
+            item.verify(ref, originals[ref])
+            self.assertEqual((item.start, item.end), (5, 20))
+
+        # Neither equal text nor an equal file digest permits swapping two versions.
+        swapped = replace(task, evidence=(pieces[2], pieces[1], pieces[0]))
+        self.assertFalse(swapped.matches_prompt(prompt))
+        with self.assertRaisesRegex(ValueError, "^too many or unknown sources$"):
+            replay(swapped, raw, expected_digest=digest)
