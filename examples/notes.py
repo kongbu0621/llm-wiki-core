@@ -1,6 +1,7 @@
+from dataclasses import replace
 import json
 from knowledge_semantics import Evidence, Ref
-from llm_wiki_core import Task, generate
+from llm_wiki_core import Task, assemble, generate
 
 
 def recorded_reply(prompt):
@@ -15,4 +16,26 @@ source = b"Open in May."
 task = Task("sample", "Opening season?", (Evidence.extract(Ref("notes", "a", "1"),
                                                           source, 0, len(source)),))
 candidate = generate(task, recorded_reply)
+
+# A calendar hint changes the prompt but supplies no additional source.
+# Compare two in-memory snapshots, without calling a provider.
+hint = "A visitor expects the site to open in June."
+updated = replace(task, context=hint)
+assert json.loads(updated.prompt().split("\nDATA_JSON\n", 1)[1])["context"] == hint
+assert tuple(updated.sources().values()) == task.evidence
+assert updated.fingerprint != task.fingerprint
+assert generate(updated, recorded_reply).gaps == "June unknown."
+
+# Neither the hint nor a citation key from the old prompt can be cited here.
+for key in ("context", candidate.fragments[0].sources[0]):
+    reply = json.loads(recorded_reply(updated.prompt()))
+    reply["claims"][0]["sources"] = [key]
+    try:
+        assemble(updated, json.dumps(reply))
+    except ValueError as error:
+        if str(error) != "too many or unknown sources":
+            raise
+    else:
+        raise AssertionError("accepted a key outside the supplied evidence")
+
 print(candidate.body, candidate.gaps)
