@@ -6,7 +6,9 @@
 
 一份花期报告用到三条记录。A 说样地甲五月开花，B 只说五月采样，C 说样地甲五月未开花。三段都未写年份。只有另有依据确认观测对象、年份和范围相同，才能认定 A 和 C 互相矛盾。同样的句子可能引错记录，也可能正确引用一份材料但遗漏相反的那份。
 
-以下例子只需本库及其已声明依赖。可按[安装与示例](../README.md#quickstart)设置路径。所有示例在内存中运行，不产生模型请求。
+以下例子只需本库及其已声明依赖。可按[安装与示例](../README.md#quickstart)设置路径。五段示例各自独立运行，不产生模型请求。请用默认模式运行以保留断言。也可在源码或解压的源码包中运行[分发测试](../tests/test_distribution.py)，测试会在各优化级别保留示例断言。
+
+字母只在各自的材料集合内编号。观测 `survey/A/1`、两行记录 `record/A/1` 和单句笔记 `note/A/1` 是三份原件。反查时同时核对命名空间、标识、版本和整份原件的摘要。同一原件的不同选段共用该摘要。
 
 ```python
 import json
@@ -16,7 +18,7 @@ from knowledge_semantics import Evidence, Ref
 
 def piece(name, line):
     data = line.encode()
-    return Evidence.extract(Ref("record", name, "1"), data, 0, len(data))
+    return Evidence.extract(Ref("survey", name, "1"), data, 0, len(data))
 
 a = piece("A", "样地甲五月开花。")
 b = piece("B", "样地甲五月采样。")
@@ -51,7 +53,8 @@ raw = json.dumps(dict(contract=RECIPE, title="花期", gaps="", claims=[
 ]), ensure_ascii=False)
 draft = assemble(task, raw)
 left, right = draft.fragments
-assert left.end <= right.start
+assert draft.body == a.quote + "\n\n" + a.quote
+assert (left.start, left.end, right.start, right.end) == (0, 24, 26, 50)
 assert left.sources == (ka,) and right.sources == (kb,)
 body = draft.body.encode()
 for part in draft.fragments:
@@ -60,7 +63,8 @@ assert set(task.sources()) - set(left.sources) == {kb, kc}
 assert set(task.sources()) - set(left.sources + right.sources) == {kc}
 
 # 此处模拟保留首答摘要。实际使用时由调用方取回原记录。
-digest = draft.response_digest
+digest = sha256(raw.encode()).hexdigest()
+assert draft.response_digest == digest
 assert replay(task, raw, expected_digest=digest).candidate == draft
 try:
     replay(task, raw + " ", expected_digest=digest)
@@ -158,6 +162,7 @@ def check(rows, reason=None):
     claims = [dict(id=str(i), text="五月开花。", sources=row) for i, row in enumerate(rows)]
     raw = json.dumps(dict(contract=RECIPE, title="花期", claims=claims, gaps=""))
     digest = sha256(raw.encode()).hexdigest()
+    results = []
     for read in (lambda: assemble(task, raw),
                  lambda: replay(task, raw, expected_digest=digest).candidate):
         try:
@@ -169,10 +174,17 @@ def check(rows, reason=None):
             assert [list(p.sources) for p in draft.fragments] == rows
             assert [p.claim.evidence for p in draft.fragments] == [
                 tuple(task.sources()[key] for key in row) for row in rows]
+            results.append(draft)
+    return results
 
-check([[a2, a1, b1], [a1]])
+assembled, replayed = check([[a2, a1, b1], [a1]])
+assert assembled == replayed
+uses = [[(e.source.key, e.start, e.end) for e in part.claim.evidence]
+        for part in assembled.fragments]
+assert uses == [[("A", 16, 32), ("A", 0, 16), ("B", 0, 16)], [("A", 0, 16)]]
 check([[a2, a1, a2], [a1]], "duplicate item")
-check([[a2, a1]] * 8)
+full, historical = check([[a2, a1]] * 8)
+assert full == historical and sum(len(p.sources) for p in full.fragments) == 16
 check([[a2, a1]] * 7 + [[a2, a1, b1]], "too many or unknown sources")
 ```
 
@@ -267,13 +279,14 @@ for keys in ([line], [blank], [blank, line], [line, blank]):
 一份花期报告先引用 A，后来追加一段引用 C。两个片段各自都能核对到原句。要判断两次整理各自有没有看到另一种说法，需要保留每次任务的输入。只有基础版本标识时，无从读出前文内容。
 
 ```python
+from dataclasses import asdict
 import json
 from llm_wiki_core import RECIPE, Task, assemble
 from knowledge_semantics import Evidence, Ref
 
 def piece(key, text):
     data = text.encode()
-    return Evidence.extract(Ref("record", key, "1"), data, 0, len(data))
+    return Evidence.extract(Ref("survey", key, "1"), data, 0, len(data))
 
 a = piece("A", "样地甲五月开花。")
 c = piece("C", "样地甲五月未开花。")
@@ -292,7 +305,10 @@ alone = Task("update", initial.goal, (c,), base=base)
 both = Task("update", initial.goal, (a, c), base=base)
 left, right = cite(alone, c), cite(both, c)
 assert left.base == right.base == base
-assert a.quote not in alone.prompt() and a.quote in both.prompt()
+for task, selected in ((alone, (c,)), (both, (a, c))):
+    data = json.loads(task.prompt().split("\nDATA_JSON\n", 1)[1])
+    assert tuple(data["evidence"]) == tuple(task.sources())
+    assert list(data["evidence"].values()) == [asdict(e) for e in selected]
 assert left.body == right.body == c.quote
 assert left.fragments[0].claim.evidence == right.fragments[0].claim.evidence == (c,)
 assert left.fragments[0].claim.ref != right.fragments[0].claim.ref
@@ -300,7 +316,7 @@ assert first.body == a.quote
 assert set(initial.sources()).isdisjoint(both.sources())
 ```
 
-上例假设时间和观测对象相同。`alone` 和 `both` 是两种备选输入，各自独立构造。首轮给了 C 却没引。后一次只给 C 和同时给 A、C，能生成同样的新增文字和引文。只有后一种输入包含 A 的说法。两种情况下，合成后的报告都要核对前后分歧。不能把后一次引了 C 算作首轮已处理 C，也不能从基础版本标识推断调用方还发送了哪些内容。实际使用须另核发出的请求。
+上例假设时间和观测对象相同。`alone` 和 `both` 是两种备选输入，为对照只改变选段。实际发起两次调用应分别登记。首轮给了 C 却没引。后一次只给 C 和同时给 A、C，能生成同样的新增文字和引文。只有后一种输入包含 A 的说法。两种情况下，合成后的报告都要核对前后分歧。不能把后一次引了 C 算作首轮已处理 C，也不能从基础版本标识推断调用方还发送了哪些内容。实际使用须另核发出的请求。
 
 <a id="placements"></a>
 
@@ -315,8 +331,9 @@ from knowledge_semantics import Evidence, Ref
 from llm_wiki_core import RECIPE, Task, assemble, replay
 
 line = "五月开花。".encode()
-source = Evidence.extract(Ref("record", "A", "1"), line, 0, len(line))
-task = Task("spring", "记录花期。", (source,), base=Ref("report", "spring", "1"))
+source = Evidence.extract(Ref("note", "A", "1"), line, 0, len(line))
+v1, v2, v3 = (Ref("report", "monthly", n) for n in ("1", "2", "3"))
+task = Task("spring", "记录花期。", (source,), base=v1)
 key, = task.sources()
 raw = json.dumps(dict(contract=RECIPE, title="花期", gaps="",
                       claims=[dict(id="month", text=source.quote, sources=[key])]))
@@ -334,13 +351,25 @@ def append(prefix, candidate):
 
 second, one = append(line, original)
 third, two = append(second, recorded.candidate)
+assert second == line + b"\n\n" + line
+assert third == line + b"\n\n" + line + b"\n\n" + line
 assert (one, two) == ((17, 32), (34, 49))
 assert third.find(line) == 0 and third.count(line) == 3
 assert third[slice(*one)] == third[slice(*two)] == line
-assert recorded.candidate.base == task.base
+# 调用方按目标版本记录本次新增的位置、实际前版和有序引文。
+versions = {v1: line, v2: second, v3: third}
+placements = {v2: (v1, one, part.sources), v3: (v2, two, recorded.candidate.fragments[0].sources)}
+for target, (previous, span, sources) in placements.items():
+    start, end = span
+    assert versions[target][:start] == versions[previous] + b"\n\n"
+    assert versions[target][start:end] == line
+    assert tuple(task.sources()[k] for k in sources) == (source,)
+assert original.base == recorded.candidate.base == v1
 assert part.sources == (key,) and part.claim.evidence == (source,)
 assert (source.start, source.end) == (0, 15)
 ```
+
+第三版的实际前文是第二版，候选仍绑定第一版。例中第三版完整保留第二版的字节，所以第一次追加的位置仍能在第三版核对。前文经过编辑时须重新核对。
 
 同一个候选片段可对应多个最终位置。若只按任务、回复和主张标识保存最后一个位置，会丢掉第一次拼接。若按同文查找，又会误认最初的前文。调用方应分别保留目标版本、实际前文版本、每次拼接的范围和有序引文。比较过候选但没有加入正文时，不给原有句子补上这份候选的出处。
 

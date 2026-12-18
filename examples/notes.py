@@ -1,4 +1,4 @@
-from dataclasses import replace
+from dataclasses import asdict, replace
 import json
 from knowledge_semantics import Evidence, Ref
 from llm_wiki_core import Task, assemble, generate
@@ -21,10 +21,16 @@ candidate = generate(task, recorded_reply)
 # Compare two in-memory snapshots, without calling a provider.
 hint = "A visitor expects the site to open in June."
 updated = replace(task, context=hint)
-assert json.loads(updated.prompt().split("\nDATA_JSON\n", 1)[1])["context"] == hint
-assert tuple(updated.sources().values()) == task.evidence
-assert updated.fingerprint != task.fingerprint
-assert generate(updated, recorded_reply).gaps == "June unknown."
+data = json.loads(updated.prompt().split("\nDATA_JSON\n", 1)[1])
+key, = updated.sources()
+if data["context"] != hint or data["evidence"] != {key: asdict(task.evidence[0])}:
+    raise AssertionError("context and evidence must stay separate")
+if updated.fingerprint == task.fingerprint:
+    raise AssertionError("context must be part of the task snapshot")
+with_hint = generate(updated, recorded_reply)
+if (with_hint.body != candidate.body or with_hint.gaps != "June unknown."
+        or with_hint.fragments[0].claim.evidence != task.evidence):
+    raise AssertionError("the recorded reply left June unresolved")
 
 # Neither the hint nor a citation key from the old prompt can be cited here.
 for key in ("context", candidate.fragments[0].sources[0]):
