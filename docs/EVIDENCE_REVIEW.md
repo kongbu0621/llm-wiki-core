@@ -122,6 +122,50 @@ else:
 
 同一句话出现两次的候选中，第一处文字引 A，第二处引 B。查第一处要能找到“只在别处引用的 B”和“全稿未引的 C”。用整稿已引集合筛选会丢掉 B，用正文第一次匹配会把第二处也指向 A。给原回复增加一个空格，语义和解析结果未变，原始字节已变，按旧摘要重放必须失败。
 
+<a id="reuse"></a>
+
+## 同一个键能不能再用
+
+按结论检查重复，按全稿累计引用次数。两条结论即使文字完全相同，也各自保留标识、正文位置和引用顺序。下例两份记录各有两行同文。第一条引 A 的第二行、第一行和 B 的第一行，第二条再次引 A 的第一行。共用四次，涉及三个键。B 的第二行仍未引用。
+
+```python
+import json
+from hashlib import sha256
+from knowledge_semantics import Evidence, Ref
+from llm_wiki_core import RECIPE, Task, assemble, replay
+
+data = "五月开花。\n".encode() * 2
+items = tuple(Evidence.extract(Ref("record", name, "1"), data, i, i + 16)
+              for name in ("A", "B") for i in (0, 16))
+task = Task("flowers", "核对花期。", items)
+a1, a2, b1, b2 = task.sources()
+
+def check(rows, reason=None):
+    claims = [dict(id=str(i), text="五月开花。", sources=row) for i, row in enumerate(rows)]
+    raw = json.dumps(dict(contract=RECIPE, title="花期", claims=claims, gaps=""))
+    digest = sha256(raw.encode()).hexdigest()
+    for read in (lambda: assemble(task, raw),
+                 lambda: replay(task, raw, expected_digest=digest).candidate):
+        try:
+            draft = read()
+        except ValueError as exc:
+            assert reason is not None and str(exc) == reason, exc
+        else:
+            assert reason is None
+            assert [list(p.sources) for p in draft.fragments] == rows
+            assert [p.claim.evidence for p in draft.fragments] == [
+                tuple(task.sources()[key] for key in row) for row in rows]
+
+check([[a2, a1, b1], [a1]])
+check([[a2, a1, a2], [a1]], "duplicate item")
+check([[a2, a1]] * 8)
+check([[a2, a1]] * 7 + [[a2, a1, b1]], "too many or unknown sources")
+```
+
+最后两例都只有八条结论，所有键均来自同一任务。第十七次使用即使换成此前从未使用的有效键也会超限。重放仍要检查结构，准确的回复摘要不能让无效引用通过。实际重放要取原记录中的摘要。只在计算未引范围时取键的集合，不用它计算引用次数或推断独立来源数。
+
+**反向复核。** 从四个键中有放回地选一至三个，按顺序得到 84 个列表。按有序对取两个列表（可相同），组成两条结论的引用传给上面的 `check`。仅当某个列表内部有重复才预期 `duplicate item`。源码和安装包各核对 7,056 对，组装与重放各接受 1,600 对、拒绝 5,456 对。这样能检出跨结论误去重和同一结论内只查相邻重复两种错误。
+
 <a id="blank-range"></a>
 
 ## 旧快照里有空行，哪些回复还能用
